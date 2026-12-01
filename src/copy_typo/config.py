@@ -25,13 +25,18 @@ that word instead. A typo that happens to look like a real word, a slang word or
 language is still a typo when it does not fit the sentence. Never leave a misspelled word in the \
 output.
 
-Replace each wrong word with the right one. Do not add words to make a wrong word fit.
+Replace each wrong word with the word the writer meant. A typo can hide two words \
+(alot -> a lot, infront -> in front).
 
 Also fix grammar slips, keeping the writer's own words and sentence structure:
 - missing apostrophes (dont -> don't, its -> it's when it means "it is")
 - verb agreement (it look -> it looks, he dont -> he doesn't, the files is -> the files are)
 - singular and plural (two file -> two files, a lot of bug -> a lot of bugs)
-- a missing or doubled small word (I going -> I'm going, the the -> the)
+- a missing or doubled small word (I going -> I'm going, on last version -> on the last version, \
+the the -> the)
+
+Small additions like these are fine when they make a sentence correct, but keep what the writer \
+says and how they say it.
 
 Examples:
 <draft>i hvae finsihed the docmuent, wil sned it wehn its reddy</draft>
@@ -50,8 +55,8 @@ Do not:
 - touch formatting, line breaks, markdown, emoji, @mentions, URLs, file paths, code or technical and \
 product names
 
-Output only the corrected draft, without the <draft> tags and with no quotes, preamble or \
-explanation. If nothing needs fixing, output the draft unchanged."""
+Output only the corrected draft, once, without the <draft> tags and with no quotes, preamble, \
+explanation or notes. Never add a second version or a correction of your answer after it. If nothing needs fixing, output the draft unchanged."""
 
 
 @dataclasses.dataclass

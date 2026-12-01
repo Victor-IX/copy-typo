@@ -85,7 +85,7 @@ uv run python bench/bench.py --prompt draft.txt --extra "--effort low"
 uv run python bench/bench.py --only 0 --jobs 1     # sequential, for real timings
 ```
 
-Results that shaped the defaults (42 cases incl. grammar slips, 3 runs each, current prompt):
+Results that shaped the defaults (43 cases incl. grammar slips, 3 runs each, current prompt):
 
 | Model | Pass rate | Typical time (sequential) | Cost per fix, cached prompt | Cost per fix, cold |
 | --- | --- | --- | --- | --- |

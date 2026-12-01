@@ -94,4 +94,11 @@ CASES += [
      "we have three bugs left and one of them is a crash", {}),
     ("I going to merge it after the the review",
      "I'm going to merge it after the review", {}),
+    # Needs added words; the old prompt forbade that and the model appended a self-corrected copy.
+    ("I'll be doing a playsesion today from 4pm to 5/6pm; anyone is welcome to join me! It will be "
+     "on latest public PTU build.\n\nLet me know if you want to join and need some help to get you "
+     "setup\n\nSmile",
+     "I'll be doing a play session today from 4pm to 5/6pm; anyone is welcome to join me! It will be "
+     "on the latest public PTU build.\n\nLet me know if you want to join and need some help to get "
+     "you set up\n\nSmile", {"play": {"playtest"}}),
 ]
