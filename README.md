@@ -17,7 +17,7 @@ uv sync
 uv run copy-typo-gui          # tray app, no console window
 ```
 
-Or launch `.venv\Scripts\copy-typo-gui.exe` directly. To start it with Windows, put a shortcut to that exe in `shell:startup`.
+Or launch `.venv\Scripts\copy-typo-gui.exe` directly. To start it with Windows, tick **Start with Windows** in the tray menu (it adds a `copy-typo` entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, pointing at that exe; untick to remove it). If you move the project folder, the entry shows as off until you tick it again.
 
 Try the prompt without the tray app:
 
@@ -25,7 +25,7 @@ Try the prompt without the tray app:
 uv run copy-typo --fix "i dont knwo waht to do"
 ```
 
-The tray icon turns orange while a fix is running, and a small animated terminal appears in the bottom-right corner of the screen while Claude is working. It is click-through and never takes the focus. Right-click the tray icon to turn formatting preservation, the overlay or the notifications for when text is sent to Claude and when the fix is done on or off (saved to the config right away, no restart needed), to open the config folder, or to quit.
+The tray icon turns orange while a fix is running, and a small animated terminal appears in the bottom-right corner of the screen while Claude is working. It is click-through and never takes the focus. Right-click the tray icon to turn formatting preservation, the overlay or the notifications for when text is sent to Claude and when the fix is done on or off (saved to the config right away, no restart needed), to start it with Windows, to open the config folder, or to quit.
 
 ## How it works
 

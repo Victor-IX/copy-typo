@@ -13,7 +13,7 @@ from ctypes import wintypes
 import pystray
 from PIL import Image, ImageDraw, ImageFont
 
-from . import config, fixer, keys, llm, overlay, win32
+from . import autostart, config, fixer, keys, llm, overlay, win32
 
 log = logging.getLogger("copy_typo")
 
@@ -85,6 +85,9 @@ class App:
                 self._toggle("Notify when sent to Claude", "notify_on_send"),
                 self._toggle("Notify when done", "notify_on_done"),
                 pystray.Menu.SEPARATOR,
+                pystray.MenuItem(
+                    "Start with Windows", self._toggle_autostart, checked=lambda _: autostart.is_enabled()
+                ),
                 pystray.MenuItem("Open config folder", self._open_config),
                 pystray.MenuItem("Quit", self._quit),
             ),
@@ -151,6 +154,14 @@ class App:
             icon.update_menu()
 
         return pystray.MenuItem(text, flip, checked=lambda _: getattr(self.cfg, option))
+
+    def _toggle_autostart(self, icon: pystray.Icon) -> None:
+        try:
+            autostart.set_enabled(not autostart.is_enabled())
+        except OSError as e:
+            log.exception("could not change autostart")
+            self._notify(f"Could not change Start with Windows: {e}")
+        icon.update_menu()
 
     def _open_config(self) -> None:
         os.startfile(config.CONFIG_DIR)
