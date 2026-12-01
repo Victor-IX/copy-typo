@@ -1,0 +1,162 @@
+"""Tray app: registers the global hotkey and runs the fixer."""
+
+import argparse
+import ctypes
+import logging
+import os
+import sys
+import threading
+from collections.abc import Callable
+from ctypes import wintypes
+
+import pystray
+from PIL import Image, ImageDraw, ImageFont
+
+from . import config, fixer, keys, llm, win32
+
+log = logging.getLogger("copy_typo")
+
+_IDLE_COLOR = "#2563eb"
+_BUSY_COLOR = "#d97706"
+
+
+def _icon_image(color: str) -> Image.Image:
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle((2, 2, 62, 62), radius=14, fill=color)
+    draw.text((32, 34), "Aa", font=ImageFont.load_default(size=32), fill="white", anchor="mm")
+    return img
+
+
+class HotkeyListener(threading.Thread):
+    """Owns a RegisterHotKey registration and its message loop on a dedicated thread."""
+
+    _ID = 1
+
+    def __init__(self, spec: str, callback: Callable[[], None]):
+        super().__init__(name="hotkey", daemon=True)
+        self._mods, self._vk = keys.parse_hotkey(spec)
+        self._callback = callback
+        self._thread_id = 0
+        self._registered = threading.Event()
+        self.error: str | None = None
+
+    def start_and_wait(self) -> bool:
+        self.start()
+        self._registered.wait()
+        return self.error is None
+
+    def run(self) -> None:
+        self._thread_id = win32.GetCurrentThreadId()
+        if not win32.RegisterHotKey(None, self._ID, self._mods, self._vk):
+            self.error = ctypes.FormatError(ctypes.get_last_error())
+            self._registered.set()
+            return
+        self._registered.set()
+        msg = wintypes.MSG()
+        try:
+            while win32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                if msg.message == win32.WM_HOTKEY and msg.wParam == self._ID:
+                    self._callback()
+        finally:
+            win32.UnregisterHotKey(None, self._ID)
+
+    def stop(self) -> None:
+        if self._thread_id:
+            win32.PostThreadMessageW(self._thread_id, win32.WM_QUIT, 0, 0)
+
+
+class App:
+    def __init__(self, cfg: config.Config):
+        self.cfg = cfg
+        self._busy = threading.Lock()
+        self._hotkey: HotkeyListener | None = None
+        self.icon = pystray.Icon(
+            "copy-typo",
+            _icon_image(_IDLE_COLOR),
+            f"copy-typo ({cfg.hotkey})",
+            menu=pystray.Menu(
+                pystray.MenuItem(f"Fix selection: {cfg.hotkey}", None, enabled=False),
+                pystray.MenuItem("Open config folder", self._open_config),
+                pystray.MenuItem("Quit", self._quit),
+            ),
+        )
+
+    def run(self) -> None:
+        self.icon.run(setup=self._setup)
+
+    def _setup(self, icon: pystray.Icon) -> None:
+        icon.visible = True
+        try:
+            self._hotkey = HotkeyListener(self.cfg.hotkey, self._on_hotkey)
+        except ValueError as e:
+            self._notify(f"Invalid hotkey in config: {e}")
+            return
+        if not self._hotkey.start_and_wait():
+            self._notify(f"Could not register {self.cfg.hotkey}: {self._hotkey.error}")
+            return
+        log.info("listening on %s", self.cfg.hotkey)
+
+    def _on_hotkey(self) -> None:
+        # Ignore presses while a fix is running instead of queueing them.
+        if self._busy.acquire(blocking=False):
+            threading.Thread(target=self._fix, name="fix", daemon=True).start()
+
+    def _fix(self) -> None:
+        self.icon.icon = _icon_image(_BUSY_COLOR)
+        try:
+            fixer.fix_selection(self.cfg, self._notify)
+        except llm.LLMError as e:
+            log.warning("%s", e)
+            self._notify(str(e))
+        except Exception as e:
+            log.exception("fix failed")
+            self._notify(f"Something went wrong: {e}")
+        finally:
+            self.icon.icon = _icon_image(_IDLE_COLOR)
+            self._busy.release()
+
+    def _notify(self, message: str) -> None:
+        log.info("notify: %s", message)
+        try:
+            self.icon.notify(message, "copy-typo")
+        except Exception:
+            log.exception("notification failed")
+
+    def _open_config(self) -> None:
+        os.startfile(config.CONFIG_DIR)
+
+    def _quit(self) -> None:
+        if self._hotkey:
+            self._hotkey.stop()
+        self.icon.stop()
+
+
+def _single_instance() -> bool:
+    # Keep the handle alive for the process lifetime; Windows frees it on exit.
+    global _mutex
+    _mutex = win32.CreateMutexW(None, False, "Local\\copy-typo")
+    return ctypes.get_last_error() != win32.ERROR_ALREADY_EXISTS
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="copy-typo", description=__doc__)
+    parser.add_argument("--fix", metavar="TEXT", help="print the corrected TEXT and exit (no tray, no hotkey)")
+    args = parser.parse_args()
+
+    cfg = config.load()
+
+    if args.fix is not None:
+        print(llm.fix_text(args.fix, cfg))
+        return
+
+    logging.basicConfig(
+        filename=config.LOG_FILE,
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        encoding="utf-8",
+    )
+    if not _single_instance():
+        log.info("already running, exiting")
+        sys.exit(0)
+    App(cfg).run()
