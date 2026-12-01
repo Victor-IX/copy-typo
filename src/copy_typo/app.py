@@ -1,6 +1,7 @@
 """Tray app: registers the global hotkey and runs the fixer."""
 
 import argparse
+import contextlib
 import ctypes
 import logging
 import os
@@ -12,7 +13,7 @@ from ctypes import wintypes
 import pystray
 from PIL import Image, ImageDraw, ImageFont
 
-from . import config, fixer, keys, llm, win32
+from . import config, fixer, keys, llm, overlay, win32
 
 log = logging.getLogger("copy_typo")
 
@@ -71,6 +72,7 @@ class App:
         self.cfg = cfg
         self._busy = threading.Lock()
         self._hotkey: HotkeyListener | None = None
+        self._overlay: overlay.Overlay | None = None
         self.icon = pystray.Icon(
             "copy-typo",
             _icon_image(_IDLE_COLOR),
@@ -78,6 +80,7 @@ class App:
             menu=pystray.Menu(
                 pystray.MenuItem(f"Fix selection: {cfg.hotkey}", None, enabled=False),
                 pystray.Menu.SEPARATOR,
+                self._toggle("Show overlay while working", "show_overlay"),
                 self._toggle("Notify when sent to Claude", "notify_on_send"),
                 self._toggle("Notify when done", "notify_on_done"),
                 pystray.Menu.SEPARATOR,
@@ -91,6 +94,10 @@ class App:
 
     def _setup(self, icon: pystray.Icon) -> None:
         icon.visible = True
+        # Started even when disabled, so the tray toggle works without a restart.
+        self._overlay = overlay.Overlay()
+        if not self._overlay.start_and_wait():
+            self._overlay = None
         try:
             self._hotkey = HotkeyListener(self.cfg.hotkey, self._on_hotkey)
         except ValueError as e:
@@ -109,7 +116,7 @@ class App:
     def _fix(self) -> None:
         self.icon.icon = _icon_image(_BUSY_COLOR)
         try:
-            fixer.fix_selection(self.cfg, self._notify)
+            fixer.fix_selection(self.cfg, self._notify, self._working)
         except llm.LLMError as e:
             log.warning("%s", e)
             self._notify(str(e))
@@ -119,6 +126,11 @@ class App:
         finally:
             self.icon.icon = _icon_image(_IDLE_COLOR)
             self._busy.release()
+
+    def _working(self) -> contextlib.AbstractContextManager:
+        if self._overlay and self.cfg.show_overlay:
+            return self._overlay.showing(self.cfg.model)
+        return contextlib.nullcontext()
 
     def _notify(self, message: str) -> None:
         log.info("notify: %s", message)
@@ -145,6 +157,8 @@ class App:
     def _quit(self) -> None:
         if self._hotkey:
             self._hotkey.stop()
+        if self._overlay:
+            self._overlay.stop()
         self.icon.stop()
 
 

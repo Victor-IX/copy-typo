@@ -66,6 +66,8 @@ class Config:
     notify_when_unchanged: bool = True
     notify_on_send: bool = False
     notify_on_done: bool = False
+    # Animated terminal in the bottom-right corner while Claude is working.
+    show_overlay: bool = True
     # How long the target app gets to read the clipboard after Ctrl+V before we restore it.
     restore_delay_ms: int = 400
     system_prompt: str = DEFAULT_SYSTEM_PROMPT

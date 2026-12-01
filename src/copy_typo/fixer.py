@@ -1,5 +1,6 @@
 """The copy -> fix -> paste workflow triggered by the hotkey."""
 
+import contextlib
 import logging
 import re
 import threading
@@ -12,6 +13,8 @@ from .config import Config
 log = logging.getLogger(__name__)
 
 Notify = Callable[[str], None]
+# Wraps the Claude call, e.g. to show the overlay while it runs.
+Working = Callable[[], contextlib.AbstractContextManager]
 
 _EDGE_WHITESPACE = re.compile(r"^(\s*)(.*?)(\s*)$", re.DOTALL)
 
@@ -20,7 +23,7 @@ def _same(a: str, b: str) -> bool:
     return a.replace("\r\n", "\n") == b.replace("\r\n", "\n")
 
 
-def fix_selection(cfg: Config, notify: Notify) -> None:
+def fix_selection(cfg: Config, notify: Notify, working: Working = contextlib.nullcontext) -> None:
     target_window = win32.GetForegroundWindow()
     if not keys.wait_for_modifiers_released():
         notify("Release the hotkey keys to start the fix.")
@@ -55,7 +58,8 @@ def fix_selection(cfg: Config, notify: Notify) -> None:
         if cfg.notify_on_send:
             notify(f"Sending {len(core)} characters to Claude...")
         started = time.monotonic()
-        fixed = lead + llm.fix_text(core, cfg).strip() + trail
+        with working():
+            fixed = lead + llm.fix_text(core, cfg).strip() + trail
         elapsed = time.monotonic() - started
         log.info("fixed %d chars in %.2fs", len(core), elapsed)
 

@@ -25,7 +25,7 @@ Try the prompt without the tray app:
 uv run copy-typo --fix "i dont knwo waht to do"
 ```
 
-The tray icon turns orange while a fix is running. Right-click it to turn notifications on or off for when text is sent to Claude and when the fix is done (saved to the config right away, no restart needed), to open the config folder, or to quit.
+The tray icon turns orange while a fix is running, and a small animated terminal appears in the bottom-right corner of the screen while Claude is working. It is click-through and never takes the focus. Right-click the tray icon to turn the overlay or the notifications for when text is sent to Claude and when the fix is done on or off (saved to the config right away, no restart needed), to open the config folder, or to quit.
 
 ## How it works
 
@@ -56,6 +56,7 @@ copy-typo keeps your clipboard history clean:
 | `notify_when_unchanged` | `true` | Show a notification when no typos were found |
 | `notify_on_send` | `false` | Show a notification when the selection is sent to Claude |
 | `notify_on_done` | `false` | Show a notification when the fix is done (pasted, or no typos found) |
+| `show_overlay` | `true` | Show an animated terminal in the bottom-right corner while Claude is working |
 | `restore_delay_ms` | `400` | Time the target app gets to read the clipboard before it is restored |
 | `system_prompt` | built-in | Add this key to replace the proofreading prompt |
 
