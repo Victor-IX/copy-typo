@@ -3,6 +3,8 @@ name = "copy-typo"
 version = "0.1.0"
 description = "Select text anywhere on Windows, press a hotkey, and get it typo-fixed in place by Claude."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "pillow>=11.0",

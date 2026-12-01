@@ -103,3 +103,7 @@ Haiku keeps leaving heavily scrambled words that look almost real (`tesxty` -> `
 - Apps running as administrator can't receive simulated keys from a non-elevated app.
 - In editors that copy the whole line when nothing is selected (VS Code), pressing the hotkey with no selection fixes and re-pastes that line.
 - If you switch windows while Claude is working, nothing is pasted; the corrected text is left on the clipboard instead.
+
+## License
+
+[MIT](LICENSE)
