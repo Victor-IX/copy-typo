@@ -22,7 +22,7 @@ Only one tray instance can run (named mutex `Local\copy-typo`); a second launch 
 
 ## Architecture
 
-Flow on hotkey (`app.py` -> `fixer.fix_selection`): wait for modifiers to be released -> snapshot every clipboard format -> send Ctrl+C and wait for the clipboard sequence number to change -> strip edge whitespace, send the core to `llm.fix_text` -> put result on the clipboard -> Ctrl+V only if the foreground window is still the original one -> sleep `restore_delay_ms` -> restore the snapshot.
+Flow on hotkey (`app.py` -> `fixer.fix_selection`): wait for modifiers to be released -> snapshot every clipboard format -> send Ctrl+C and wait for the clipboard sequence number to change -> if `keep_formatting` and the copy has CF_HTML matching the text, parse it with `rich.Document` and use its visible text -> strip edge whitespace, send the core to `llm.fix_text` -> (HTML route) `Document.apply` patches the result back into the original HTML -> put text (+ HTML) on the clipboard -> Ctrl+V only if the foreground window is still the original one -> sleep `restore_delay_ms` -> restore the snapshot.
 
 Threads: pystray owns the main thread; `HotkeyListener` runs `RegisterHotKey` plus its own Win32 message loop on a dedicated thread; each fix runs on a new thread guarded by a non-blocking lock (presses during a fix are dropped, not queued); the Win+V history cleanup (`history.remove_new_entry`) runs on yet another thread because the history service records entries asynchronously and must be polled.
 
@@ -30,6 +30,7 @@ Module roles worth knowing before editing:
 - `win32.py` — all ctypes declarations, via `_fn(dll, name, restype, *argtypes)`. Add new Win32 calls here rather than inline.
 - `clipboard.py` — every write (`set_text`, `restore`) tags the clipboard with the privacy formats so it stays out of Win+V history/cloud clipboard. Any new clipboard write must go through `_opened()` and `_mark_private()`. `snapshot()` skips GDI-handle formats and the private range, which can't be copied as bytes.
 - `history.py` — WinRT clipboard history API; deletes the one entry the target app's Ctrl+C creates (which can't be prevented up front).
+- `rich.py` — HTML route. Tokenizes the CF_HTML fragment, builds the reader-visible text with every character mapped to the source markup it came from (`_Unit`), diffs the model output against it with `difflib`, and splices edits into the original text nodes. Characters with no owner (block separators, emoji, mentions, code: see `_protection`) are never edited; diff ops touching them are dropped and counted in `Patch.dropped`.
 - `llm.py` — builds the `claude -p` command (`--safe-mode`, `--tools ""`, `--no-session-persistence`, `--system-prompt`), wraps input in `<draft>` tags and strips them if echoed back. Runs from the temp dir with `CREATE_NO_WINDOW`.
 - `config.py` — `Config` dataclass is the single source of defaults and holds `DEFAULT_SYSTEM_PROMPT`. Unknown keys in the file are ignored with a warning. `set_option` is used by tray toggles to persist a single key.
 
@@ -38,6 +39,7 @@ Module roles worth knowing before editing:
 - `bench/bench.py:run_one` duplicates the CLI invocation from `llm.fix_text` (plus `--output-format json`). Keep the two in sync when changing flags.
 - The config file written on first run deliberately omits `system_prompt`, so prompt improvements reach existing users; only an explicit `system_prompt` key overrides it. Don't add it to `_defaults_for_file`.
 - Bench case 0 is the reference sentence from `test-text.txt`; keep its words out of the prompt's examples so the bench isn't contaminated.
+- The HTML route sends exactly the same kind of input to the model as the plain route (text only, never markup), so the bench stays representative. Keep it that way.
 - Never log the user's text — logs record lengths and timings only.
 - Line endings: text is normalized to `\n` before sending to the model and comparing, and converted to `\r\n` when written to the clipboard.
 - The README documents config keys and benchmark results; update its config table when adding a `Config` field.

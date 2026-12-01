@@ -80,6 +80,7 @@ class App:
             menu=pystray.Menu(
                 pystray.MenuItem(f"Fix selection: {cfg.hotkey}", None, enabled=False),
                 pystray.Menu.SEPARATOR,
+                self._toggle("Keep formatting and emoji", "keep_formatting"),
                 self._toggle("Show overlay while working", "show_overlay"),
                 self._toggle("Notify when sent to Claude", "notify_on_send"),
                 self._toggle("Notify when done", "notify_on_done"),

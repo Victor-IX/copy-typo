@@ -7,7 +7,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import clipboard, history, keys, llm, win32
+from . import clipboard, history, keys, llm, rich, win32
 from .config import Config
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,22 @@ _EDGE_WHITESPACE = re.compile(r"^(\s*)(.*?)(\s*)$", re.DOTALL)
 
 def _same(a: str, b: str) -> bool:
     return a.replace("\r\n", "\n") == b.replace("\r\n", "\n")
+
+
+def _rich_document(selected: str) -> rich.Document | None:
+    """The copied HTML, when the app offered some that matches the selected text."""
+    try:
+        data = clipboard.get_html()
+    except clipboard.ClipboardError:
+        log.exception("could not read the HTML copy")
+        return None
+    if not data:
+        return None
+    doc = rich.parse(data)
+    if doc is None or not doc.matches(selected):
+        log.info("HTML copy unusable, falling back to plain text")
+        return None
+    return doc
 
 
 def fix_selection(cfg: Config, notify: Notify, working: Working = contextlib.nullcontext) -> None:
@@ -53,22 +69,32 @@ def fix_selection(cfg: Config, notify: Notify, working: Working = contextlib.nul
             notify("No text selected.")
             return
 
+        doc = _rich_document(selected) if cfg.keep_formatting else None
+        text = doc.text if doc else selected
+
         # Keep the selection's surrounding whitespace exactly; the model only sees the core.
-        lead, core, trail = _EDGE_WHITESPACE.match(selected).groups()
+        lead, core, trail = _EDGE_WHITESPACE.match(text).groups()
         if cfg.notify_on_send:
             notify(f"Sending {len(core)} characters to Claude...")
         started = time.monotonic()
         with working():
             fixed = lead + llm.fix_text(core, cfg).strip() + trail
         elapsed = time.monotonic() - started
-        log.info("fixed %d chars in %.2fs", len(core), elapsed)
+        log.info("fixed %d chars in %.2fs (%s)", len(core), elapsed, "html" if doc else "plain")
 
-        if _same(fixed, selected):
+        html = None
+        if doc and not _same(fixed, text):
+            patch = doc.apply(fixed)
+            if patch.dropped:
+                log.info("skipped %d edits touching protected markup", patch.dropped)
+            fixed, html = patch.text, patch.html
+
+        if _same(fixed, text):
             if cfg.notify_when_unchanged or cfg.notify_on_done:
                 notify("No typos found.")
             return
 
-        clipboard.set_text(fixed)
+        clipboard.set_text(fixed, html)
         if win32.GetForegroundWindow() != target_window:
             keep_result_on_clipboard = True
             notify("You switched windows, so nothing was replaced. The corrected text is on the clipboard.")

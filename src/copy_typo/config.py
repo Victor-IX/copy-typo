@@ -66,6 +66,8 @@ class Config:
     notify_when_unchanged: bool = True
     notify_on_send: bool = False
     notify_on_done: bool = False
+    # Fix the HTML copy (Teams, Outlook, browsers) so emoji, mentions, links and formatting survive.
+    keep_formatting: bool = True
     # Animated terminal in the bottom-right corner while Claude is working.
     show_overlay: bool = True
     # How long the target app gets to read the clipboard after Ctrl+V before we restore it.

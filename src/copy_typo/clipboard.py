@@ -8,6 +8,7 @@ import time
 from . import win32
 
 CF_UNICODETEXT = 13
+CF_HTML = win32.RegisterClipboardFormatW("HTML Format")
 GMEM_MOVEABLE = 0x0002
 
 # Standard formats whose handles are GDI objects rather than HGLOBAL memory, so they
@@ -140,10 +141,18 @@ def get_text() -> str | None:
     return data.decode("utf-16-le", errors="replace").split("\0", 1)[0]
 
 
-def set_text(text: str) -> None:
-    """Replace the clipboard with plain text that clipboard history ignores."""
+def get_html() -> bytes | None:
+    """The raw CF_HTML bytes (header + UTF-8 document), if the copy offered HTML."""
+    with _opened():
+        return _read(CF_HTML)
+
+
+def set_text(text: str, html: bytes | None = None) -> None:
+    """Replace the clipboard with text (and optionally CF_HTML) that clipboard history ignores."""
     data = (text.replace("\r\n", "\n").replace("\n", "\r\n") + "\0").encode("utf-16-le")
     with _opened():
         win32.EmptyClipboard()
         _write(CF_UNICODETEXT, data)
+        if html is not None:
+            _write(CF_HTML, html)
         _mark_private()

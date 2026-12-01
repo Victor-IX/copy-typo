@@ -25,7 +25,7 @@ Try the prompt without the tray app:
 uv run copy-typo --fix "i dont knwo waht to do"
 ```
 
-The tray icon turns orange while a fix is running, and a small animated terminal appears in the bottom-right corner of the screen while Claude is working. It is click-through and never takes the focus. Right-click the tray icon to turn the overlay or the notifications for when text is sent to Claude and when the fix is done on or off (saved to the config right away, no restart needed), to open the config folder, or to quit.
+The tray icon turns orange while a fix is running, and a small animated terminal appears in the bottom-right corner of the screen while Claude is working. It is click-through and never takes the focus. Right-click the tray icon to turn formatting preservation, the overlay or the notifications for when text is sent to Claude and when the fix is done on or off (saved to the config right away, no restart needed), to open the config folder, or to quit.
 
 ## How it works
 
@@ -34,6 +34,17 @@ The tray icon turns orange while a fix is running, and a small animated terminal
 3. The text goes to `claude -p --model sonnet` with tools, CLAUDE.md, hooks and MCP servers disabled.
 4. The result is put on the clipboard and pasted with **Ctrl+V** over the still-selected text.
 5. The original clipboard is restored.
+
+### Formatting, emoji and mentions
+
+When the app copies the selection as HTML too (Teams, Outlook, browsers, Confluence…), copy-typo works on that copy instead of the plain text, so nothing but typos changes:
+
+- Only the visible text goes to Claude, never the markup. Teams emoji are sent as the real emoji (😅) rather than the name Teams puts in its plain text.
+- Claude's corrections are diffed against that text and patched into the original HTML text nodes. Tags, styles, emoji images, links and bold/italic stay exactly as they were.
+- Mentions, inline code, code blocks and other non-editable widgets are shown to Claude for context but never changed; a correction touching them is skipped.
+- Both the patched HTML and a matching plain-text version are pasted, so apps that don't take HTML still get the corrected text.
+
+If the HTML can't be parsed or doesn't contain the same words as the plain copy, copy-typo falls back to plain text.
 
 ### Clipboard history (Win+V)
 
@@ -56,6 +67,7 @@ copy-typo keeps your clipboard history clean:
 | `notify_when_unchanged` | `true` | Show a notification when no typos were found |
 | `notify_on_send` | `false` | Show a notification when the selection is sent to Claude |
 | `notify_on_done` | `false` | Show a notification when the fix is done (pasted, or no typos found) |
+| `keep_formatting` | `true` | Fix the HTML copy so emoji, mentions, links and formatting survive (see above) |
 | `show_overlay` | `true` | Show an animated terminal in the bottom-right corner while Claude is working |
 | `restore_delay_ms` | `400` | Time the target app gets to read the clipboard before it is restored |
 | `system_prompt` | built-in | Add this key to replace the proofreading prompt |
@@ -86,7 +98,8 @@ Haiku keeps leaving heavily scrambled words that look almost real (`tesxty` -> `
 
 ## Limitations
 
-- The paste is plain text: bold, links or mentions inside the selection in rich editors (Outlook, Word, Confluence) lose their formatting. Undo with Ctrl+Z.
+- Apps that copy without HTML (Notepad, terminals, most native text boxes) get a plain-text paste. Word and Outlook paste the patched HTML, so very Word-specific formatting can be simplified; undo with Ctrl+Z.
+- A typo fix that straddles a formatting boundary (`<b>hel</b>lo`) is applied, but the inserted letters take the formatting of the part where the edit starts.
 - Apps running as administrator can't receive simulated keys from a non-elevated app.
 - In editors that copy the whole line when nothing is selected (VS Code), pressing the hotkey with no selection fixes and re-pastes that line.
 - If you switch windows while Claude is working, nothing is pasted; the corrected text is left on the clipboard instead.
