@@ -52,12 +52,15 @@ def fix_selection(cfg: Config, notify: Notify) -> None:
 
         # Keep the selection's surrounding whitespace exactly; the model only sees the core.
         lead, core, trail = _EDGE_WHITESPACE.match(selected).groups()
+        if cfg.notify_on_send:
+            notify(f"Sending {len(core)} characters to Claude...")
         started = time.monotonic()
         fixed = lead + llm.fix_text(core, cfg).strip() + trail
-        log.info("fixed %d chars in %.2fs", len(core), time.monotonic() - started)
+        elapsed = time.monotonic() - started
+        log.info("fixed %d chars in %.2fs", len(core), elapsed)
 
         if _same(fixed, selected):
-            if cfg.notify_when_unchanged:
+            if cfg.notify_when_unchanged or cfg.notify_on_done:
                 notify("No typos found.")
             return
 
@@ -67,6 +70,8 @@ def fix_selection(cfg: Config, notify: Notify) -> None:
             notify("You switched windows, so nothing was replaced. The corrected text is on the clipboard.")
             return
         keys.send_ctrl("v")
+        if cfg.notify_on_done:
+            notify(f"Typos fixed in {elapsed:.1f}s.")
         time.sleep(cfg.restore_delay_ms / 1000)
     finally:
         if not keep_result_on_clipboard:

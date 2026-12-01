@@ -64,6 +64,8 @@ class Config:
     timeout_seconds: float = 30.0
     remove_copy_from_history: bool = True
     notify_when_unchanged: bool = True
+    notify_on_send: bool = False
+    notify_on_done: bool = False
     # How long the target app gets to read the clipboard after Ctrl+V before we restore it.
     restore_delay_ms: int = 400
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
@@ -92,3 +94,14 @@ def load() -> Config:
     if unknown:
         log.warning("ignoring unknown config keys: %s", ", ".join(sorted(unknown)))
     return Config(**{k: v for k, v in data.items() if k in known})
+
+
+def set_option(cfg: Config, name: str, value) -> None:
+    """Change one setting in memory and in the file, leaving the file's other keys as they are."""
+    setattr(cfg, name, value)
+    try:
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        data = _defaults_for_file()
+    data[name] = value
+    CONFIG_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")

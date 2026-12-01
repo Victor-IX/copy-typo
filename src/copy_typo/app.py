@@ -77,6 +77,10 @@ class App:
             f"copy-typo ({cfg.hotkey})",
             menu=pystray.Menu(
                 pystray.MenuItem(f"Fix selection: {cfg.hotkey}", None, enabled=False),
+                pystray.Menu.SEPARATOR,
+                self._toggle("Notify when sent to Claude", "notify_on_send"),
+                self._toggle("Notify when done", "notify_on_done"),
+                pystray.Menu.SEPARATOR,
                 pystray.MenuItem("Open config folder", self._open_config),
                 pystray.MenuItem("Quit", self._quit),
             ),
@@ -122,6 +126,18 @@ class App:
             self.icon.notify(message, "copy-typo")
         except Exception:
             log.exception("notification failed")
+
+    def _toggle(self, text: str, option: str) -> pystray.MenuItem:
+        """A checkable menu item bound to a boolean config option, saved on click."""
+
+        def flip(icon: pystray.Icon) -> None:
+            try:
+                config.set_option(self.cfg, option, not getattr(self.cfg, option))
+            except OSError:
+                log.exception("could not save %s", option)
+            icon.update_menu()
+
+        return pystray.MenuItem(text, flip, checked=lambda _: getattr(self.cfg, option))
 
     def _open_config(self) -> None:
         os.startfile(config.CONFIG_DIR)
