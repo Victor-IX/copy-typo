@@ -68,6 +68,7 @@ def run_one(text: str, prompt: str, model: str, extra: list[str]) -> tuple[str, 
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # diff output uses non-cp1252 characters
     ap = argparse.ArgumentParser()
     ap.add_argument("--prompt", help="system prompt file (default: the built-in prompt)")
     ap.add_argument("--model", default=Config().model)

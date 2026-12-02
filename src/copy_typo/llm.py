@@ -23,6 +23,18 @@ def _claude_exe(cfg: Config) -> str:
 
 
 def fix_text(text: str, cfg: Config) -> str:
+    text = text.replace("\r\n", "\n")
+    result = _run(text, cfg)
+    # A correction never adds line breaks. More lines means the model appended notes or a
+    # self-corrected second copy ("Wait, I must output only..."): ask once more, then give up.
+    if result.count("\n") > text.count("\n"):
+        result = _run(text, cfg)
+        if result.count("\n") > text.count("\n"):
+            raise LLMError("Claude added extra text to the correction, so nothing was replaced.")
+    return result
+
+
+def _run(text: str, cfg: Config) -> str:
     cmd = [
         _claude_exe(cfg), "-p",
         "--model", cfg.model,
@@ -36,7 +48,7 @@ def fix_text(text: str, cfg: Config) -> str:
     try:
         proc = subprocess.run(
             cmd,
-            input=f"<draft>\n{text.replace('\r\n', '\n')}\n</draft>",
+            input=f"<draft>\n{text}\n</draft>",
             capture_output=True,
             encoding="utf-8",
             timeout=cfg.timeout_seconds,
