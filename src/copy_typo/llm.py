@@ -1,11 +1,14 @@
 """Typo fixing through the Claude Code CLI in print mode."""
 
+import logging
 import re
 import shutil
 import subprocess
 import tempfile
 
 from .config import Config
+
+log = logging.getLogger(__name__)
 
 # The model sometimes echoes the wrapper tags back; drop them if it does.
 _DRAFT_TAGS = re.compile(r"^\s*<draft>\n?|\n?</draft>\s*$")
@@ -28,6 +31,7 @@ def fix_text(text: str, cfg: Config) -> str:
     # A correction never adds line breaks. More lines means the model appended notes or a
     # self-corrected second copy ("Wait, I must output only..."): ask once more, then give up.
     if result.count("\n") > text.count("\n"):
+        log.info("answer had extra lines, retrying")
         result = _run(text, cfg)
         if result.count("\n") > text.count("\n"):
             raise LLMError("Claude added extra text to the correction, so nothing was replaced.")
@@ -60,6 +64,9 @@ def _run(text: str, cfg: Config) -> str:
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip().splitlines()
         raise LLMError(f"Claude CLI failed: {detail[-1] if detail else f'exit code {proc.returncode}'}")
+    if cfg.log_text:
+        log.info("debug input: %r", text)
+        log.info("debug output: %r", proc.stdout)
     result = _DRAFT_TAGS.sub("", proc.stdout).strip("\r\n")
     if not result.strip():
         raise LLMError("Claude returned an empty answer.")

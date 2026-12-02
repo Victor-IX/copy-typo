@@ -82,6 +82,8 @@ class Config:
     show_overlay: bool = True
     # How long the target app gets to read the clipboard after Ctrl+V before we restore it.
     restore_delay_ms: int = 400
+    # Debug only: write the text sent to Claude and its raw answer to the log file.
+    log_text: bool = False
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
 
 

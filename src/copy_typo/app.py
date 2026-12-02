@@ -84,6 +84,7 @@ class App:
                 self._toggle("Show overlay while working", "show_overlay"),
                 self._toggle("Notify when sent to Claude", "notify_on_send"),
                 self._toggle("Notify when done", "notify_on_done"),
+                self._toggle("Log text for debugging", "log_text"),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(
                     "Start with Windows", self._toggle_autostart, checked=lambda _: autostart.is_enabled()

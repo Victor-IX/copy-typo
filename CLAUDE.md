@@ -40,7 +40,7 @@ Module roles worth knowing before editing:
 - The config file written on first run deliberately omits `system_prompt`, so prompt improvements reach existing users; only an explicit `system_prompt` key overrides it. Don't add it to `_defaults_for_file`.
 - Bench case 0 is the reference sentence from `test-text.txt`; keep its words out of the prompt's examples so the bench isn't contaminated.
 - The HTML route sends exactly the same kind of input to the model as the plain route (text only, never markup), so the bench stays representative. Keep it that way.
-- Never log the user's text — logs record lengths and timings only.
+- Never log the user's text — logs record lengths and timings only. The one exception is the opt-in `log_text` debug option (`llm._run`, off by default).
 - Line endings: text is normalized to `\n` before sending to the model and comparing, and converted to `\r\n` when written to the clipboard.
 - The README documents config keys and benchmark results; update its config table when adding a `Config` field.
 
