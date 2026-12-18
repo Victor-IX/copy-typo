@@ -44,6 +44,19 @@ Module roles worth knowing before editing:
 - Line endings: text is normalized to `\n` before sending to the model and comparing, and converted to `\r\n` when written to the clipboard.
 - The README documents config keys and benchmark results; update its config table when adding a `Config` field.
 
+## Coding style
+
+The code is the source of truth: keep it plain, and keep docstrings and comments short so they point at the code instead of repeating it.
+
+- **Simplicity**: no dead code, unused imports or commented-out code. No needless indirection, one-use helpers or clever one-liners that read worse than the plain version. No defensive scaffolding: try/except that only re-raises, `None` guards on values that are never `None`, `.get(k, default)` on keys that are always there. Keep a fallback only when it handles a real, reachable state (missing file, optional arg).
+- **Imports**: prefer `from module import name`. Never `from module import *`. Alias only by established convention (`import numpy as np`). Order: standard library, third-party, local, with a blank line between groups.
+- **Type hints**: on every argument and every return, including `-> None`.
+- **Docstrings**: Google style, short. One line saying what the function/class/module is for, not how it works. `Args:`/`Returns:`/`Raises:` only when the name and hint don't already say it, one short line each. No algorithm walkthroughs, rationale paragraphs or `Examples:`. Skip docstrings on private (`_`) and trivially obvious functions. Plain ASCII only (no em dashes, arrows, smart quotes, emoji); backticks for names are fine.
+- **Strings and logging**: f-strings everywhere, log messages included (`log.info(f"Fixed {n} chars")`). Still never log the user's text.
+- **Naming**: module-level constants `UPPER_SNAKE_CASE`, functions and variables `snake_case`, classes `PascalCase`.
+- **Comments and formatting**: no top-of-file banner comment (use a module docstring if needed). Comment only what the code can't say itself. Modern PEP 8.
+- Keep public names and signatures stable unless the change asks otherwise.
+
 ## Git
 
 - Commit automatically after each completed change, without asking first.
