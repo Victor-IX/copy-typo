@@ -32,15 +32,23 @@ from copy_typo.config import Config  # noqa: E402
 from copy_typo.llm import _DRAFT_TAGS, _claude_exe  # noqa: E402
 
 WORD = re.compile(r"\w+(?:['’]\w+)*")
+PUNCT = re.compile(r"(\s*)[?!:;]")
 
 
 def words(s: str) -> list[str]:
     return [w.lower().replace("’", "'") for w in WORD.findall(s)]
 
 
+def punct_spacing(s: str) -> list[str]:
+    """The whitespace before each ? ! : ; (French typography adds a space there)."""
+    return [m[1] for m in PUNCT.finditer(s)]
+
+
 def diffs(result: str, expected: str, alts: dict[str, set[str]]) -> list[str]:
     got, want = words(result), words(expected)
     out = []
+    if punct_spacing(result) != punct_spacing(expected):
+        out.append("spacing before ?!:; changed")
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=want, b=got, autojunk=False).get_opcodes():
         if op == "equal":
             continue

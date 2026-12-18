@@ -170,4 +170,15 @@ CASES += [
         "you set up",
         {"play": {"playtest"}},
     ),
+    # French without the France-style space before ? ! : ; which must not be added.
+    (
+        "tu as pu regarder le fichié? je pense qu'il y a un problem!",
+        "tu as pu regarder le fichier? je pense qu'il y a un problème!",
+        {},
+    ),
+    (
+        "Salut, est ce que tu peu m'envoyé le lien: je l'ai perdu; merci!",
+        "Salut, est-ce que tu peux m'envoyer le lien: je l'ai perdu; merci!",
+        {},
+    ),
 ]

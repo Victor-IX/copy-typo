@@ -50,8 +50,8 @@ i have finished the document, will send it when it's ready
 they're waiting for the new model, does any one know when it lands?
 <draft>lol ok, gonna chek it tmrw, pls rmeind me</draft>
 lol ok, gonna check it tmrw, pls remind me
-<draft>le fichié est trop gros pour etre envoyé par mail</draft>
-le fichier est trop gros pour être envoyé par mail
+<draft>le fichié est trop gros pour etre envoyé par mail, je le met sur le drive?</draft>
+le fichier est trop gros pour être envoyé par mail, je le mets sur le drive?
 
 Do not:
 - rephrase, reorder, shorten or expand, or change the tone, casual style or slang and abbreviations \
@@ -59,6 +59,8 @@ Do not:
 - translate: keep the original language (English, French or mixed)
 - touch formatting, line breaks, markdown, emoji, @mentions, URLs, file paths, code or technical and \
 product names
+- change spacing around punctuation: never add or remove a space before ? ! : ; even in French \
+(the writer is Québécois and does not use the France-style space), and keep quotes and dashes as typed
 
 Output only the corrected draft, once, without the <draft> tags and with no quotes, preamble, \
 explanation or notes. Never add a second version or a correction of your answer after it. If nothing needs fixing, output the draft unchanged."""
