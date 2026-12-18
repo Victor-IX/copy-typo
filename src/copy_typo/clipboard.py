@@ -4,6 +4,8 @@ import contextlib
 import ctypes
 import struct
 import time
+from collections.abc import Callable
+from ctypes import wintypes
 
 from . import win32
 
@@ -24,6 +26,9 @@ _CAN_INCLUDE_IN_HISTORY = win32.RegisterClipboardFormatW("CanIncludeInClipboardH
 _CAN_UPLOAD_TO_CLOUD = win32.RegisterClipboardFormatW("CanUploadToCloudClipboard")
 _PRIVACY_FORMATS = {_EXCLUDE_FROM_MONITORS, _CAN_INCLUDE_IN_HISTORY, _CAN_UPLOAD_TO_CLOUD}
 
+# How long clipboard monitors get to react to a delayed-rendering offer before the paste.
+_MONITOR_GRACE = 0.1
+
 Snapshot = list[tuple[int, bytes]]
 
 
@@ -31,11 +36,15 @@ class ClipboardError(RuntimeError):
     pass
 
 
+def _message_window():
+    return win32.CreateWindowExW(0, "STATIC", None, 0, 0, 0, 0, 0, win32.HWND_MESSAGE, None, None, None)
+
+
 @contextlib.contextmanager
-def _opened(attempts: int = 25):
+def _opened(owner=None, attempts: int = 25):
     # A message-only window gives the clipboard a real owner; with a NULL owner
     # SetClipboardData is documented to fail after EmptyClipboard.
-    hwnd = win32.CreateWindowExW(0, "STATIC", None, 0, 0, 0, 0, 0, win32.HWND_MESSAGE, None, None, None)
+    hwnd = owner or _message_window()
     try:
         for _ in range(attempts):
             if win32.OpenClipboard(hwnd):
@@ -48,7 +57,7 @@ def _opened(attempts: int = 25):
         finally:
             win32.CloseClipboard()
     finally:
-        if hwnd:
+        if hwnd and not owner:
             win32.DestroyWindow(hwnd)
 
 
@@ -147,12 +156,107 @@ def get_html() -> bytes | None:
         return _read(CF_HTML)
 
 
+def _formats(text: str, html: bytes | None) -> dict[int, bytes]:
+    data = {CF_UNICODETEXT: (text.replace("\r\n", "\n").replace("\n", "\r\n") + "\0").encode("utf-16-le")}
+    if html is not None:
+        data[CF_HTML] = html
+    return data
+
+
 def set_text(text: str, html: bytes | None = None) -> None:
     """Replace the clipboard with text (and optionally CF_HTML) that clipboard history ignores."""
-    data = (text.replace("\r\n", "\n").replace("\n", "\r\n") + "\0").encode("utf-16-le")
     with _opened():
         win32.EmptyClipboard()
-        _write(CF_UNICODETEXT, data)
-        if html is not None:
-            _write(CF_HTML, html)
+        for fmt, data in _formats(text, html).items():
+            _write(fmt, data)
         _mark_private()
+
+
+class Offer:
+    """Text (and optionally CF_HTML) put on the clipboard with delayed rendering.
+
+    Windows asks for the data only when an app reads it, so the caller knows when the
+    paste really happened and can restore the old clipboard without racing the target app.
+    Must be used on one thread: the requests arrive as messages to a window of that thread.
+    """
+
+    def __init__(self, text: str, html: bytes | None = None):
+        self._data = _formats(text, html)
+        self._serving = False
+        self._read = False
+        self._hwnd = _message_window()
+        if not self._hwnd:
+            raise ClipboardError("Could not create the clipboard owner window.")
+        self._proc = win32.WNDPROC(self._wndproc)  # kept alive for as long as the window
+        self._default = win32.SetWindowLongPtrW(self._hwnd, win32.GWLP_WNDPROC, ctypes.cast(self._proc, ctypes.c_void_p))
+
+    def __enter__(self) -> "Offer":
+        try:
+            with _opened(self._hwnd):
+                win32.EmptyClipboard()
+                for fmt in self._data:
+                    win32.SetClipboardData(fmt, None)  # returns NULL for delayed rendering
+                _mark_private()
+        except BaseException:
+            self.close()
+            raise
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Destroy the owner window. If it still owns the clipboard, Windows has it render the unread formats first."""
+        self._serving = True
+        win32.DestroyWindow(self._hwnd)
+
+    def paste(self, press: Callable[[], None], timeout: float, settle: float) -> bool:
+        """Call press (e.g. send Ctrl+V) and serve the paste; whether the target app read it.
+
+        Clipboard monitors (remote desktop sync, clipboard managers) read every new entry
+        at once, which would look like the paste. Their reads are refused for a moment
+        before the press; Windows asks again on the next read, so nothing is lost.
+        After the first read, other formats are served for `settle` more seconds.
+        """
+        self._pump_for(_MONITOR_GRACE)
+        self._serving = True
+        press()
+        deadline = time.monotonic() + timeout
+        while not self._read and time.monotonic() < deadline:
+            self._pump()
+        if self._read:
+            self._pump_for(settle)
+        return self._read
+
+    def _pump_for(self, seconds: float) -> None:
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            self._pump()
+
+    def _pump(self) -> None:
+        msg = wintypes.MSG()
+        while win32.PeekMessageW(ctypes.byref(msg), None, 0, 0, win32.PM_REMOVE):
+            win32.DispatchMessageW(ctypes.byref(msg))
+        time.sleep(0.005)
+
+    def _render(self, fmt: int) -> None:
+        data = self._data.pop(fmt, None)
+        if data is not None:
+            _write(fmt, data)
+
+    def _wndproc(self, hwnd, msg, wparam, lparam):
+        try:
+            if msg == win32.WM_RENDERFORMAT:
+                if self._serving:
+                    self._read = True
+                    self._render(wparam)
+                return 0
+            if msg == win32.WM_RENDERALLFORMATS:
+                with _opened(hwnd):
+                    if win32.GetClipboardOwner() == hwnd:
+                        for fmt in list(self._data):
+                            self._render(fmt)
+                return 0
+        except ClipboardError:
+            return 0
+        return win32.CallWindowProcW(self._default, hwnd, msg, wparam, lparam)

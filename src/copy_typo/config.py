@@ -80,7 +80,7 @@ class Config:
     keep_formatting: bool = True
     # Animated terminal in the bottom-right corner while Claude is working.
     show_overlay: bool = True
-    # How long the target app gets to read the clipboard after Ctrl+V before we restore it.
+    # Time the target app gets to finish reading the clipboard after its first read, before we restore it.
     restore_delay_ms: int = 400
     # Debug only: write the text sent to Claude and its raw answer to the log file.
     log_text: bool = False

@@ -16,6 +16,8 @@ Notify = Callable[[str], None]
 # Wraps the Claude call, e.g. to show the overlay while it runs.
 Working = Callable[[], contextlib.AbstractContextManager]
 
+# How long the target app gets to start reading the pasted clipboard.
+_PASTE_TIMEOUT = 5.0
 _EDGE_WHITESPACE = re.compile(r"^(\s*)(.*?)(\s*)$", re.DOTALL)
 
 
@@ -94,15 +96,18 @@ def fix_selection(cfg: Config, notify: Notify, working: Working = contextlib.nul
                 notify("No typos found.")
             return
 
-        clipboard.set_text(fixed, html)
         if win32.GetForegroundWindow() != target_window:
+            clipboard.set_text(fixed, html)
             keep_result_on_clipboard = True
             notify("You switched windows, so nothing was replaced. The corrected text is on the clipboard.")
             return
-        keys.send_ctrl("v")
+        # Restore only once the target app has read the clipboard: apps like Teams paste
+        # asynchronously, and a fixed delay can make them paste the restored old content.
+        with clipboard.Offer(fixed, html) as offer:
+            if not offer.paste(lambda: keys.send_ctrl("v"), _PASTE_TIMEOUT, cfg.restore_delay_ms / 1000):
+                log.warning("the target app did not read the clipboard within %.0fs", _PASTE_TIMEOUT)
         if cfg.notify_on_done:
             notify(f"Typos fixed in {elapsed:.1f}s.")
-        time.sleep(cfg.restore_delay_ms / 1000)
     finally:
         if not keep_result_on_clipboard:
             clipboard.restore(original)

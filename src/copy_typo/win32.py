@@ -16,6 +16,10 @@ WM_HOTKEY = 0x0312
 WM_QUIT = 0x0012
 WM_TIMER = 0x0113
 WM_APP = 0x8000
+WM_RENDERFORMAT = 0x0305
+WM_RENDERALLFORMATS = 0x0306
+PM_REMOVE = 0x0001
+GWLP_WNDPROC = -4
 
 
 def _fn(dll, name, restype, *argtypes):
@@ -34,6 +38,7 @@ GetClipboardData = _fn(user32, "GetClipboardData", wintypes.HANDLE, wintypes.UIN
 SetClipboardData = _fn(user32, "SetClipboardData", wintypes.HANDLE, wintypes.UINT, wintypes.HANDLE)
 RegisterClipboardFormatW = _fn(user32, "RegisterClipboardFormatW", wintypes.UINT, wintypes.LPCWSTR)
 GetClipboardSequenceNumber = _fn(user32, "GetClipboardSequenceNumber", wintypes.DWORD)
+GetClipboardOwner = _fn(user32, "GetClipboardOwner", wintypes.HWND)
 
 # Global memory
 GlobalAlloc = _fn(kernel32, "GlobalAlloc", wintypes.HGLOBAL, wintypes.UINT, ctypes.c_size_t)
@@ -50,6 +55,12 @@ CreateWindowExW = _fn(
     wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
 )
 DestroyWindow = _fn(user32, "DestroyWindow", wintypes.BOOL, wintypes.HWND)
+WNDPROC = ctypes.WINFUNCTYPE(wintypes.LPARAM, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+SetWindowLongPtrW = _fn(user32, "SetWindowLongPtrW", ctypes.c_void_p, wintypes.HWND, ctypes.c_int, ctypes.c_void_p)
+CallWindowProcW = _fn(
+    user32, "CallWindowProcW", wintypes.LPARAM,
+    ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+)
 GetForegroundWindow = _fn(user32, "GetForegroundWindow", wintypes.HWND)
 ShowWindow = _fn(user32, "ShowWindow", wintypes.BOOL, wintypes.HWND, ctypes.c_int)
 SetWindowPos = _fn(
@@ -72,6 +83,10 @@ RegisterHotKey = _fn(user32, "RegisterHotKey", wintypes.BOOL, wintypes.HWND, cty
 UnregisterHotKey = _fn(user32, "UnregisterHotKey", wintypes.BOOL, wintypes.HWND, ctypes.c_int)
 GetMessageW = _fn(user32, "GetMessageW", wintypes.BOOL, ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
 DispatchMessageW = _fn(user32, "DispatchMessageW", wintypes.LPARAM, ctypes.POINTER(wintypes.MSG))
+PeekMessageW = _fn(
+    user32, "PeekMessageW", wintypes.BOOL,
+    ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT,
+)
 PostThreadMessageW = _fn(user32, "PostThreadMessageW", wintypes.BOOL, wintypes.DWORD, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 GetCurrentThreadId = _fn(kernel32, "GetCurrentThreadId", wintypes.DWORD)
 SetTimer = _fn(user32, "SetTimer", ULONG_PTR, wintypes.HWND, ULONG_PTR, wintypes.UINT, wintypes.LPVOID)
