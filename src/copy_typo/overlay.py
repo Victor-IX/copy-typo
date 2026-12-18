@@ -1,16 +1,12 @@
-"""Animated ASCII terminal shown in the bottom-right corner while Claude is working.
+"""Animated ASCII terminal shown in the bottom-right corner while Claude is working."""
 
-The window is layered, topmost, click-through and never activated, so the target app keeps the
-focus and the paste still lands. Frames are drawn with Pillow and pushed with UpdateLayeredWindow.
-"""
-
-import contextlib
 import ctypes
 import logging
 import random
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
 
@@ -68,7 +64,7 @@ Line = list[tuple[float, str, Color]]
 
 
 def _script(model: str, rng: random.Random, duration: float = 120.0) -> list[Line]:
-    """Type a command at human speed, then stream progress lines like a CLI would."""
+    # Type a command at human speed, then stream progress lines like a CLI would.
     t = 0.1
     line: Line = [(t, c, _GREEN) for c in "$ "]
     for c in f"claude -p --model {model}"[: _INNER - 3]:
@@ -98,9 +94,9 @@ def _script(model: str, rng: random.Random, duration: float = 120.0) -> list[Lin
 
 
 class _Renderer:
-    """Draws frames for one DPI scale; the shadow and panel are drawn once and reused."""
+    # Draws frames for one DPI scale; the shadow and panel are drawn once and reused.
 
-    def __init__(self, scale: float):
+    def __init__(self, scale: float) -> None:
         px = round(_FONT_PX * scale)
         self.font = _load_font(px)
         ascent, descent = self.font.getmetrics()
@@ -190,16 +186,16 @@ def _load_font(px: int) -> ImageFont.FreeTypeFont:
 
 
 def _premultiplied_bgra(img: Image.Image) -> bytes:
-    """UpdateLayeredWindow wants premultiplied alpha in BGRA order."""
+    # UpdateLayeredWindow wants premultiplied alpha in BGRA order.
     r, g, b, a = img.split()
     r, g, b = (ImageChops.multiply(c, a) for c in (r, g, b))
     return Image.merge("RGBA", (r, g, b, a)).tobytes("raw", "BGRA")
 
 
 class Overlay(threading.Thread):
-    """Owns the overlay window and its message loop; show() and hide() are safe from any thread."""
+    """The overlay window and its message loop; `show` and `hide` are safe from any thread."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(name="overlay", daemon=True)
         self._thread_id = 0
         self._ready = threading.Event()
@@ -214,12 +210,14 @@ class Overlay(threading.Thread):
         self._hidden_at: float | None = None
 
     def start_and_wait(self) -> bool:
+        """Start the thread and return whether the window was created."""
         self.start()
         self._ready.wait()
         return self._hwnd is not None
 
-    @contextlib.contextmanager
+    @contextmanager
     def showing(self, model: str) -> Iterator[None]:
+        """Show the overlay for the duration of the `with` block."""
         self.show(model)
         try:
             yield
@@ -243,6 +241,8 @@ class Overlay(threading.Thread):
     def run(self) -> None:
         # Render at the monitor's real resolution instead of being bitmap-stretched by Windows.
         win32.SetThreadDpiAwarenessContext(win32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+        # Layered, topmost, click-through and never activated, so the target app keeps the focus
+        # and the paste still lands.
         self._hwnd = win32.CreateWindowExW(
             win32.WS_EX_LAYERED | win32.WS_EX_TRANSPARENT | win32.WS_EX_TOPMOST
             | win32.WS_EX_TOOLWINDOW | win32.WS_EX_NOACTIVATE,
@@ -250,7 +250,7 @@ class Overlay(threading.Thread):
         )
         self._thread_id = win32.GetCurrentThreadId()
         if not self._hwnd:
-            log.error("could not create overlay window: %s", ctypes.FormatError(ctypes.get_last_error()))
+            log.error(f"could not create overlay window: {ctypes.FormatError(ctypes.get_last_error())}")
             self._thread_id = 0
             self._ready.set()
             return

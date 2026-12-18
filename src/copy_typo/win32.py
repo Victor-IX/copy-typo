@@ -2,6 +2,7 @@
 
 import ctypes
 from ctypes import wintypes
+from typing import Any
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -22,7 +23,7 @@ PM_REMOVE = 0x0001
 GWLP_WNDPROC = -4
 
 
-def _fn(dll, name, restype, *argtypes):
+def _fn(dll: ctypes.WinDLL, name: str, restype: Any, *argtypes: Any) -> Any:
     func = getattr(dll, name)
     func.restype = restype
     func.argtypes = argtypes

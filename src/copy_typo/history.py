@@ -6,6 +6,7 @@ import time
 
 from winrt.windows.applicationmodel.datatransfer import (
     Clipboard,
+    ClipboardHistoryItem,
     ClipboardHistoryItemsResultStatus,
     StandardDataFormats,
 )
@@ -14,13 +15,14 @@ log = logging.getLogger(__name__)
 
 
 def is_enabled() -> bool:
+    """Return whether Windows clipboard history (Win+V) is turned on."""
     try:
         return Clipboard.is_history_enabled()
     except OSError:
         return False
 
 
-async def _items():
+async def _items() -> list[ClipboardHistoryItem]:
     result = await Clipboard.get_history_items_async()
     if result.status != ClipboardHistoryItemsResultStatus.SUCCESS:
         return []
@@ -28,6 +30,7 @@ async def _items():
 
 
 def current_ids() -> set[str]:
+    """Return the ids of the entries now in clipboard history."""
     return {item.id for item in asyncio.run(_items())}
 
 
@@ -54,6 +57,6 @@ def remove_new_entry(known_ids: set[str], text: str, timeout: float = 3.0) -> No
     """Delete the history entry for `text` that appeared after `known_ids` was taken."""
     try:
         removed = asyncio.run(_remove(known_ids, text, timeout))
-        log.info("history entry removed: %s", removed)
+        log.info(f"history entry removed: {removed}")
     except Exception:
         log.exception("failed to clean clipboard history")

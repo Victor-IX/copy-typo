@@ -15,7 +15,7 @@ _DRAFT_TAGS = re.compile(r"^\s*<draft>\n?|\n?</draft>\s*$")
 
 
 class LLMError(RuntimeError):
-    pass
+    """A Claude call failed; the message is shown to the user."""
 
 
 def _claude_exe(cfg: Config) -> str:
@@ -26,6 +26,7 @@ def _claude_exe(cfg: Config) -> str:
 
 
 def fix_text(text: str, cfg: Config) -> str:
+    """Return `text` with its typos fixed by Claude."""
     text = text.replace("\r\n", "\n")
     result = _run(text, cfg)
     # A correction never adds line breaks. More lines means the model appended notes or a
@@ -65,8 +66,8 @@ def _run(text: str, cfg: Config) -> str:
         detail = (proc.stderr or proc.stdout).strip().splitlines()
         raise LLMError(f"Claude CLI failed: {detail[-1] if detail else f'exit code {proc.returncode}'}")
     if cfg.log_text:
-        log.info("debug input: %r", text)
-        log.info("debug output: %r", proc.stdout)
+        log.info(f"debug input: {text!r}")
+        log.info(f"debug output: {proc.stdout!r}")
     result = _DRAFT_TAGS.sub("", proc.stdout).strip("\r\n")
     if not result.strip():
         raise LLMError("Claude returned an empty answer.")

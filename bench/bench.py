@@ -1,16 +1,4 @@
-"""Run the typo cases in cases.py through the Claude CLI and score the outputs.
-
-    uv run python bench/bench.py                        # built-in prompt, configured model
-    uv run python bench/bench.py --model haiku --runs 5
-    uv run python bench/bench.py --prompt my_prompt.txt --extra "--effort low"
-    uv run python bench/bench.py --only 0,5 --jobs 1    # sequential, for honest timings
-
-A run passes when its words match the expected text (case-insensitive, punctuation ignored, with
-the per-case accepted alternatives). Parallel jobs inflate the timings; use --jobs 1 to compare speed.
-
-Cost is the API list price the CLI reports for each call (total_cost_usd). On a Claude subscription
-nothing is billed per call, but it shows how the models compare against your usage limits.
-"""
+"""Run the typo cases in cases.py through the Claude CLI and score the outputs."""
 
 import argparse
 import difflib
@@ -36,15 +24,27 @@ PUNCT = re.compile(r"(\s*)[?!:;]")
 
 
 def words(s: str) -> list[str]:
+    """Return the lowercased words of `s`, with curly apostrophes made straight."""
     return [w.lower().replace("’", "'") for w in WORD.findall(s)]
 
 
 def punct_spacing(s: str) -> list[str]:
-    """The whitespace before each ? ! : ; (French typography adds a space there)."""
+    """Return the whitespace before each ? ! : ; (French typography adds a space there)."""
     return [m[1] for m in PUNCT.finditer(s)]
 
 
 def diffs(result: str, expected: str, alts: dict[str, set[str]]) -> list[str]:
+    """List how `result` differs from `expected`; empty when the run passes.
+
+    Args:
+        result: The model's correction.
+        expected: The expected correction.
+        alts: Accepted alternatives for each expected word.
+
+    Returns:
+        One readable entry per difference.
+    """
+    # Words are compared case-insensitively with punctuation ignored.
     got, want = words(result), words(expected)
     out = []
     if punct_spacing(result) != punct_spacing(expected):
@@ -61,6 +61,7 @@ def diffs(result: str, expected: str, alts: dict[str, set[str]]) -> list[str]:
 
 
 def run_one(text: str, prompt: str, model: str, extra: list[str]) -> tuple[str, float, float]:
+    """Fix `text` once through the CLI; return the output, seconds taken and cost in USD."""
     # Same invocation as llm.fix_text, plus JSON output for the cost and any extra flags under test.
     cmd = [_claude_exe(Config()), "-p", "--model", model, "--safe-mode", "--tools", "",
            "--no-session-persistence", "--system-prompt", prompt, "--output-format", "json", *extra]
@@ -77,20 +78,20 @@ def run_one(text: str, prompt: str, model: str, extra: list[str]) -> tuple[str, 
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")  # diff output uses non-cp1252 characters
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--prompt", help="system prompt file (default: the built-in prompt)")
-    ap.add_argument("--model", default=Config().model)
-    ap.add_argument("--runs", type=int, default=3, help="runs per case")
-    ap.add_argument("--jobs", type=int, default=8, help="parallel CLI calls")
-    ap.add_argument("--extra", default="", help="extra CLI flags, e.g. \"--effort low\"")
-    ap.add_argument("--only", default="", help="comma-separated case indexes")
-    a = ap.parse_args()
-    prompt = Path(a.prompt).read_text(encoding="utf-8") if a.prompt else Config().system_prompt
-    extra = shlex.split(a.extra)
-    indexes = [int(i) for i in a.only.split(",")] if a.only else range(len(CASES))
-    jobs = [(i, r) for i in indexes for r in range(a.runs)]
-    with ThreadPoolExecutor(a.jobs) as ex:
-        results = list(ex.map(lambda j: run_one(CASES[j[0]][0], prompt, a.model, extra), jobs))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prompt", help="system prompt file (default: the built-in prompt)")
+    parser.add_argument("--model", default=Config().model)
+    parser.add_argument("--runs", type=int, default=3, help="runs per case")
+    parser.add_argument("--jobs", type=int, default=8, help="parallel CLI calls; use 1 for honest timings")
+    parser.add_argument("--extra", default="", help="extra CLI flags, e.g. \"--effort low\"")
+    parser.add_argument("--only", default="", help="comma-separated case indexes")
+    args = parser.parse_args()
+    prompt = Path(args.prompt).read_text(encoding="utf-8") if args.prompt else Config().system_prompt
+    extra = shlex.split(args.extra)
+    indexes = [int(i) for i in args.only.split(",")] if args.only else range(len(CASES))
+    jobs = [(i, r) for i in indexes for r in range(args.runs)]
+    with ThreadPoolExecutor(args.jobs) as ex:
+        results = list(ex.map(lambda j: run_one(CASES[j[0]][0], prompt, args.model, extra), jobs))
 
     per_case: dict[int, list[list[str]]] = {}
     for (i, _), (out, _, _) in zip(jobs, results):
@@ -102,9 +103,11 @@ def main() -> None:
         for d in bad:
             print(f"       {'; '.join(d)}")
     times = [t for _, t, _ in results]
+    # The API list price the CLI reports (total_cost_usd). Nothing is billed per call on a
+    # subscription, but it shows how the models compare against the usage limits.
     cost = sum(c for _, _, c in results)
     passed = sum(not d for runs in per_case.values() for d in runs)
-    print(f"\n{a.model} {a.extra}: pass {passed}/{len(jobs)} ({passed / len(jobs):.0%}), "
+    print(f"\n{args.model} {args.extra}: pass {passed}/{len(jobs)} ({passed / len(jobs):.0%}), "
           f"median {statistics.median(times):.1f}s, max {max(times):.1f}s, "
           f"cost ${cost:.4f} (${cost / len(jobs) * 1000:.2f} per 1000 fixes)")
 

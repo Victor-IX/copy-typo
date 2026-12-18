@@ -9,7 +9,7 @@ _VALUE = "copy-typo"
 
 
 def command() -> str:
-    """The command line that starts the tray app from the current environment."""
+    """Return the command line that starts the tray app from the current environment."""
     scripts = Path(sys.executable).parent
     exe = scripts / "copy-typo-gui.exe"
     if exe.exists():
@@ -18,7 +18,7 @@ def command() -> str:
 
 
 def is_enabled() -> bool:
-    """True only if the Run entry points at this install, so a stale entry shows as off."""
+    """Return whether the Run entry points at this install (a stale entry counts as off)."""
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
             value, _ = winreg.QueryValueEx(key, _VALUE)
@@ -28,6 +28,7 @@ def is_enabled() -> bool:
 
 
 def set_enabled(enabled: bool) -> None:
+    """Add or remove the Run entry."""
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
         if enabled:
             winreg.SetValueEx(key, _VALUE, 0, winreg.REG_SZ, command())

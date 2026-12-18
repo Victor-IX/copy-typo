@@ -1,15 +1,9 @@
-"""Typo-fix a selection copied as HTML (Teams, Outlook, browsers) without losing its markup.
+"""Patch typo fixes into a selection copied as HTML (Teams, Outlook, browsers) without losing its markup."""
 
-Only text reaches the model. The clipboard fragment is turned into the text a reader sees,
-with every character tied back to the markup it came from. The model's corrections are diffed
-against that text and patched into the original text nodes, so tags, styles, emoji, mentions,
-links and formatting stay exactly as they were.
-"""
-
-import dataclasses
 import difflib
 import html
 import re
+from dataclasses import dataclass, field
 
 # CF_HTML: a small "Key:value" header, then the document. Offsets are UTF-8 byte offsets.
 # https://learn.microsoft.com/windows/win32/dataxchg/html-clipboard-format
@@ -46,20 +40,22 @@ _PROTECTED = {"button", "code", "kbd", "listing", "plaintext", "pre", "samp", "s
 _RAW_TEXT = {"listing", "plaintext", "pre", "textarea", "xmp"}
 
 
-@dataclasses.dataclass
+@dataclass
 class Patch:
+    """The result of `Document.apply`."""
+
     html: bytes  # CF_HTML, ready for the clipboard
     text: str  # the same content as plain text, for apps that don't take HTML
     dropped: int  # edits skipped because they touched markup that can't be edited
 
 
-@dataclasses.dataclass
+@dataclass
 class _Unit:
     src: str  # markup this unit came from, e.g. "&nbsp;" or "\r\n    "
     index: int = -1  # position in Document.text, -1 when a reader doesn't see it
 
 
-@dataclasses.dataclass
+@dataclass
 class _TextNode:
     start: int
     end: int
@@ -67,18 +63,18 @@ class _TextNode:
     units: list[_Unit]
 
 
-@dataclasses.dataclass
+@dataclass
 class _Element:
     name: str
     kind: str = ""  # "hidden", "protected", "pre", or "" for plain markup
     override: str | None = None  # text a protected element shows instead of its content
-    collected: list[str] = dataclasses.field(default_factory=list)
+    collected: list[str] = field(default_factory=list)
 
 
 class _Extractor:
-    """Builds the reader-visible text, collapsing whitespace and turning blocks into line breaks."""
+    # Builds the reader-visible text, collapsing whitespace and turning blocks into line breaks.
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.chars: list[str] = []
         self.owners: list[_Unit | None] = []  # None: separators and protected text
         self._space: _Unit | None = None
@@ -121,9 +117,10 @@ class _Extractor:
 
 
 class Document:
-    def __init__(self, data: bytes):
-        self._before, self._after, self._source_url, fragment = _split_cf_html(data)
-        self._fragment = fragment
+    """A CF_HTML selection and the text a reader sees in it, with each character mapped to its markup."""
+
+    def __init__(self, data: bytes) -> None:
+        self._before, self._after, self._source_url, self._fragment = _split_cf_html(data)
         self._nodes: list[_TextNode] = []
         ex = _Extractor()
         self._walk(ex)
@@ -232,11 +229,9 @@ class Document:
     # Checking and patching
 
     def matches(self, plain: str) -> bool:
-        """Whether the HTML holds the same words as the copied plain text.
-
-        The plain text may have extras the HTML shows as images or attributes (Teams writes
-        emoji names into it), so only require the HTML's letters to be found in it in order.
-        """
+        """Return whether the HTML holds the same words as the copied plain text."""
+        # The plain text may have extras the HTML shows as images or attributes (Teams writes
+        # emoji names into it), so only require the HTML's letters to be found in it in order.
         ours, theirs = _letters(self.text), _letters(plain)
         if not ours or len(ours) < 0.6 * len(theirs):
             return False
@@ -244,6 +239,7 @@ class Document:
         return sum(b.size for b in blocks) >= 0.95 * len(ours)
 
     def apply(self, fixed: str) -> Patch:
+        """Patch the corrected text `fixed` into the original markup."""
         old, owners = self.text, self._owners
         before: dict[int, list[str]] = {}
         after: dict[int, list[str]] = {}
@@ -310,7 +306,7 @@ class Document:
 
 
 def parse(data: bytes) -> Document | None:
-    """Parse clipboard CF_HTML bytes; None if they aren't usable."""
+    """Parse clipboard CF_HTML bytes, or return None if they aren't usable."""
     try:
         doc = Document(data)
     except (ValueError, UnicodeDecodeError):
@@ -357,7 +353,7 @@ def _attrs(src: str) -> dict[str, str]:
 
 
 def _protection(name: str, attrs: dict[str, str]) -> tuple[bool, str | None]:
-    """Whether an element must not be edited, and the text it stands for if not its content."""
+    # Whether an element must not be edited, and the text it stands for if not its content.
     itemtype = attrs.get("itemtype", "")
     if itemtype.endswith("/Emoji"):
         # Teams keeps the Unicode emoji in itemscope and shows an image; custom emoji have none.

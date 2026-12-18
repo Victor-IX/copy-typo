@@ -1,13 +1,12 @@
 """Tray app: registers the global hotkey and runs the fixer."""
 
 import argparse
-import contextlib
 import ctypes
 import logging
 import os
-import sys
 import threading
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from ctypes import wintypes
 
 import pystray
@@ -30,11 +29,11 @@ def _icon_image(color: str) -> Image.Image:
 
 
 class HotkeyListener(threading.Thread):
-    """Owns a RegisterHotKey registration and its message loop on a dedicated thread."""
+    """Global hotkey registration with its own message loop thread."""
 
     _ID = 1
 
-    def __init__(self, spec: str, callback: Callable[[], None]):
+    def __init__(self, spec: str, callback: Callable[[], None]) -> None:
         super().__init__(name="hotkey", daemon=True)
         self._mods, self._vk = keys.parse_hotkey(spec)
         self._callback = callback
@@ -43,6 +42,7 @@ class HotkeyListener(threading.Thread):
         self.error: str | None = None
 
     def start_and_wait(self) -> bool:
+        """Start the thread and return whether the hotkey was registered."""
         self.start()
         self._registered.wait()
         return self.error is None
@@ -68,7 +68,9 @@ class HotkeyListener(threading.Thread):
 
 
 class App:
-    def __init__(self, cfg: config.Config):
+    """The tray icon, its menu and the hotkey that triggers a fix."""
+
+    def __init__(self, cfg: config.Config) -> None:
         self.cfg = cfg
         self._busy = threading.Lock()
         self._hotkey: HotkeyListener | None = None
@@ -86,9 +88,7 @@ class App:
                 self._toggle("Notify when done", "notify_on_done"),
                 self._toggle("Log text for debugging", "log_text"),
                 pystray.Menu.SEPARATOR,
-                pystray.MenuItem(
-                    "Start with Windows", self._toggle_autostart, checked=lambda _: autostart.is_enabled()
-                ),
+                pystray.MenuItem("Start with Windows", self._toggle_autostart, checked=lambda _: autostart.is_enabled()),
                 pystray.MenuItem("Open config folder", self._open_config),
                 pystray.MenuItem("Quit", self._quit),
             ),
@@ -111,7 +111,7 @@ class App:
         if not self._hotkey.start_and_wait():
             self._notify(f"Could not register {self.cfg.hotkey}: {self._hotkey.error}")
             return
-        log.info("listening on %s", self.cfg.hotkey)
+        log.info(f"listening on {self.cfg.hotkey}")
 
     def _on_hotkey(self) -> None:
         # Ignore presses while a fix is running instead of queueing them.
@@ -123,7 +123,7 @@ class App:
         try:
             fixer.fix_selection(self.cfg, self._notify, self._working)
         except llm.LLMError as e:
-            log.warning("%s", e)
+            log.warning(f"{e}")
             self._notify(str(e))
         except Exception as e:
             log.exception("fix failed")
@@ -132,26 +132,25 @@ class App:
             self.icon.icon = _icon_image(_IDLE_COLOR)
             self._busy.release()
 
-    def _working(self) -> contextlib.AbstractContextManager:
+    def _working(self) -> AbstractContextManager:
         if self._overlay and self.cfg.show_overlay:
             return self._overlay.showing(self.cfg.model)
-        return contextlib.nullcontext()
+        return nullcontext()
 
     def _notify(self, message: str) -> None:
-        log.info("notify: %s", message)
+        log.info(f"notify: {message}")
         try:
             self.icon.notify(message, "copy-typo")
         except Exception:
             log.exception("notification failed")
 
     def _toggle(self, text: str, option: str) -> pystray.MenuItem:
-        """A checkable menu item bound to a boolean config option, saved on click."""
-
+        # A checkable item bound to a boolean config option, saved on click.
         def flip(icon: pystray.Icon) -> None:
             try:
                 config.set_option(self.cfg, option, not getattr(self.cfg, option))
             except OSError:
-                log.exception("could not save %s", option)
+                log.exception(f"could not save {option}")
             icon.update_menu()
 
         return pystray.MenuItem(text, flip, checked=lambda _: getattr(self.cfg, option))
@@ -201,5 +200,5 @@ def main() -> None:
     )
     if not _single_instance():
         log.info("already running, exiting")
-        sys.exit(0)
+        return
     App(cfg).run()

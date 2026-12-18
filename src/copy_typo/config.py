@@ -1,9 +1,9 @@
 """User settings, stored as JSON in %APPDATA%\\copy-typo\\config.json."""
 
-import dataclasses
 import json
 import logging
 import os
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -66,8 +66,10 @@ Output only the corrected draft, once, without the <draft> tags and with no quot
 explanation or notes. Never add a second version or a correction of your answer after it. If nothing needs fixing, output the draft unchanged."""
 
 
-@dataclasses.dataclass
+@dataclass
 class Config:
+    """User settings; the field defaults are the app defaults."""
+
     hotkey: str = "ctrl+alt+space"
     # Sonnet is about as fast as Haiku here (~1.7s vs ~1.5s) but far better on heavily scrambled
     # words; see bench/.
@@ -92,12 +94,13 @@ class Config:
 def _defaults_for_file() -> dict:
     # The prompt is left out so improvements to the built-in prompt still apply;
     # add a "system_prompt" key to the file to override it.
-    data = dataclasses.asdict(Config())
+    data = asdict(Config())
     del data["system_prompt"]
     return data
 
 
 def load() -> Config:
+    """Load the config file, creating it with the defaults on first run."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     if not CONFIG_FILE.exists():
         CONFIG_FILE.write_text(json.dumps(_defaults_for_file(), indent=2), encoding="utf-8")
@@ -105,17 +108,17 @@ def load() -> Config:
     try:
         data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        log.exception("could not read %s, using defaults", CONFIG_FILE)
+        log.exception(f"could not read {CONFIG_FILE}, using defaults")
         return Config()
-    known = {f.name for f in dataclasses.fields(Config)}
+    known = {f.name for f in fields(Config)}
     unknown = set(data) - known
     if unknown:
-        log.warning("ignoring unknown config keys: %s", ", ".join(sorted(unknown)))
+        log.warning(f"ignoring unknown config keys: {', '.join(sorted(unknown))}")
     return Config(**{k: v for k, v in data.items() if k in known})
 
 
-def set_option(cfg: Config, name: str, value) -> None:
-    """Change one setting in memory and in the file, leaving the file's other keys as they are."""
+def set_option(cfg: Config, name: str, value: object) -> None:
+    """Change one setting in memory and in the file, keeping the file's other keys."""
     setattr(cfg, name, value)
     try:
         data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))

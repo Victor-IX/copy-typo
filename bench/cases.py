@@ -1,11 +1,8 @@
-"""Benchmark cases: (draft, expected correction, {expected word: accepted alternatives}).
+"""Benchmark cases: (draft, expected correction, {expected word: accepted alternatives})."""
 
-Expected corrections include grammar slips (agreement, plurals), not just spelling.
-
-Case 0 is the reference sentence from test-text.txt. Keep its words out of the prompt examples.
-"""
-
+# Expected corrections include grammar slips (agreement, plurals), not just spelling.
 CASES = [
+    # The reference sentence from test-text.txt. Keep its words out of the prompt examples.
     (
         "this is some tesxty with a lot of typo to tthest if this work as entnaded",
         "this is some text with a lot of typos to test if this works as intended",
