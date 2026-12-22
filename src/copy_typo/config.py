@@ -28,7 +28,9 @@ word in the output.
 Never change text that is not prose: file paths, file names, URLs, code, anything in backticks, \
 identifiers and technical or product names. They name real things that exist exactly as typed, so \
 keep them character for character even when they look misspelled (tools/exprot_utils.py and \
-`loadConfg` stay as they are).
+`loadConfg` stay as they are). Only the identifier itself is protected: the plain words around it \
+are still prose and still get fixed (in core_utils and net_utils packages folder -> in core_utils \
+and net_utils package folders).
 
 Replace each wrong word with the word the writer meant. A typo can hide two words \
 (alot -> a lot, infront -> in front).
@@ -36,7 +38,8 @@ Replace each wrong word with the word the writer meant. A typo can hide two word
 Also fix grammar slips, keeping the writer's own words and sentence structure:
 - missing apostrophes (dont -> don't, its -> it's when it means "it is")
 - verb agreement (it look -> it looks, he dont -> he doesn't, the files is -> the files are)
-- singular and plural (two file -> two files, a lot of bug -> a lot of bugs)
+- singular and plural (two file -> two files, a lot of bug -> a lot of bugs), and a noun used before \
+another noun stays singular (the bugs list -> the bug list, two projects folder -> two project folders)
 - a missing or doubled small word (I going -> I'm going, on last version -> on the last version, \
 the the -> the)
 

@@ -38,6 +38,7 @@ Module roles worth knowing before editing:
 
 - `bench/bench.py:run_one` duplicates the CLI invocation from `llm.fix_text` (plus `--output-format json`). Keep the two in sync when changing flags.
 - The config file written on first run deliberately omits `system_prompt`, so prompt improvements reach existing users; only an explicit `system_prompt` key overrides it. Don't add it to `_defaults_for_file`.
+- Bench cases and prompt examples are invented. Never copy file names, people's names or technical terms from the user's own messages (logs, chats, projects) into them: when a real message shows a failure, write a new generic sentence with the same kind of mistake.
 - Bench case 0 is the reference sentence from `test-text.txt`; keep its words out of the prompt's examples so the bench isn't contaminated.
 - The HTML route sends exactly the same kind of input to the model as the plain route (text only, never markup), so the bench stays representative. Keep it that way.
 - Never log the user's text — logs record lengths and timings only. The one exception is the opt-in `log_text` debug option (`llm._run` and the HTML in `fixer`, off by default).
