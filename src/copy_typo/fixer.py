@@ -111,10 +111,16 @@ def fix_selection(cfg: Config, notify: Notify, working: Working = nullcontext) -
             keep_result_on_clipboard = True
             notify("You switched windows, so nothing was replaced. The corrected text is on the clipboard.")
             return
+        def press() -> None:
+            if html is not None:
+                # Teams links the selected text when HTML with a link is pasted over it.
+                keys.send_delete()
+            keys.send_ctrl("v")
+
         # Restore only once the target app has read the clipboard: apps like Teams paste
         # asynchronously, and a fixed delay can make them paste the restored old content.
         with clipboard.Offer(fixed, html) as offer:
-            if not offer.paste(lambda: keys.send_ctrl("v"), _PASTE_TIMEOUT, cfg.restore_delay_ms / 1000):
+            if not offer.paste(press, _PASTE_TIMEOUT, cfg.restore_delay_ms / 1000):
                 log.warning(f"the target app did not read the clipboard within {_PASTE_TIMEOUT:.0f}s")
         if cfg.notify_on_done:
             notify(f"Typos fixed in {elapsed:.1f}s.")

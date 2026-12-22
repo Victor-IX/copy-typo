@@ -12,6 +12,7 @@ MOD_WIN = 0x0008
 MOD_NOREPEAT = 0x4000
 
 VK_CONTROL = 0x11
+VK_DELETE = 0x2E
 _MODIFIER_VKS = (0x10, 0x11, 0x12, 0x5B, 0x5C)  # Shift, Ctrl, Alt, LWin, RWin
 
 _MODIFIERS = {
@@ -62,10 +63,7 @@ def wait_for_modifiers_released(timeout: float = 2.0) -> bool:
     return False
 
 
-def send_ctrl(letter: str) -> None:
-    """Send Ctrl+<letter> to the focused window."""
-    vk = ord(letter.upper())
-    events = [(VK_CONTROL, 0), (vk, 0), (vk, win32.KEYEVENTF_KEYUP), (VK_CONTROL, win32.KEYEVENTF_KEYUP)]
+def _send(events: list[tuple[int, int]]) -> None:
     inputs = (win32.INPUT * len(events))()
     for inp, (code, flags) in zip(inputs, events):
         inp.type = win32.INPUT_KEYBOARD
@@ -74,3 +72,14 @@ def send_ctrl(letter: str) -> None:
     sent = win32.SendInput(len(events), inputs, ctypes.sizeof(win32.INPUT))
     if sent != len(events):
         raise OSError(ctypes.get_last_error(), "SendInput was blocked (is the target app running as administrator?)")
+
+
+def send_ctrl(letter: str) -> None:
+    """Send Ctrl+<letter> to the focused window."""
+    vk = ord(letter.upper())
+    _send([(VK_CONTROL, 0), (vk, 0), (vk, win32.KEYEVENTF_KEYUP), (VK_CONTROL, win32.KEYEVENTF_KEYUP)])
+
+
+def send_delete() -> None:
+    """Send Delete to the focused window."""
+    _send([(VK_DELETE, 0), (VK_DELETE, win32.KEYEVENTF_KEYUP)])

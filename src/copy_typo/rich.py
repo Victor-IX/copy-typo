@@ -120,8 +120,7 @@ class Document:
     """A CF_HTML selection and the text a reader sees in it, with each character mapped to its markup."""
 
     def __init__(self, data: bytes) -> None:
-        self._before, self._after, self._source_url, fragment = _split_cf_html(data)
-        self._fragment = _drop_copied_links(fragment)
+        self._before, self._after, self._source_url, self._fragment = _split_cf_html(data)
         self._nodes: list[_TextNode] = []
         ex = _Extractor()
         self._walk(ex)
@@ -341,35 +340,6 @@ def _split_cf_html(data: bytes) -> tuple[bytes, bytes, bytes, str]:
         before, after = _DEFAULT_CONTEXT
     fragment = data[start_fragment:end_fragment].decode("utf-8")
     return before, after, fields.get("SourceURL", b""), fragment
-
-
-def _drop_copied_links(fragment: str) -> str:
-    # Teams' copy wraps the text before a pasted URL in extra links to it, which a paste would keep.
-    # Its real links carry the HyperLink itemtype; unwrap plain links to the same href.
-    tokens = [(m.group(), _TAG.match(m.group())) for m in _TOKEN.finditer(fragment)]
-    real = set()
-    for _, tag in tokens:
-        if tag and not tag[1] and tag[2].lower() == "a":
-            attrs = _attrs(tag[3])
-            if attrs.get("itemtype", "").endswith("/HyperLink"):
-                real.add(attrs.get("href"))
-    if not real:
-        return fragment
-    out = []
-    stray_stack: list[bool] = []
-    for token, tag in tokens:
-        if tag and tag[2].lower() == "a":
-            if tag[1]:
-                if stray_stack and stray_stack.pop():
-                    continue
-            else:
-                attrs = _attrs(tag[3])
-                stray = "itemtype" not in attrs and attrs.get("href") in real
-                stray_stack.append(stray)
-                if stray:
-                    continue
-        out.append(token)
-    return "".join(out)
 
 
 def _attrs(src: str) -> dict[str, str]:
