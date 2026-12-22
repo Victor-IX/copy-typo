@@ -65,10 +65,14 @@ def run_one(text: str, prompt: str, model: str, extra: list[str]) -> tuple[str, 
     # Same invocation as llm.fix_text, plus JSON output for the cost and any extra flags under test.
     cmd = [_claude_exe(Config()), "-p", "--model", model, "--safe-mode", "--tools", "",
            "--no-session-persistence", "--system-prompt", prompt, "--output-format", "json", *extra]
+    timeout = Config().timeout_seconds
     start = time.perf_counter()
-    proc = subprocess.run(cmd, input=f"<draft>\n{text}\n</draft>", capture_output=True,
-                          encoding="utf-8", cwd=tempfile.gettempdir(),
-                          creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        proc = subprocess.run(cmd, input=f"<draft>\n{text}\n</draft>", capture_output=True,
+                              encoding="utf-8", timeout=timeout, cwd=tempfile.gettempdir(),
+                              creationflags=subprocess.CREATE_NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        return f"<<TIMEOUT after {timeout:g}s>>", timeout, 0.0
     elapsed = time.perf_counter() - start
     if proc.returncode:
         return f"<<ERROR {(proc.stderr or proc.stdout).strip()[-200:]}>>", elapsed, 0.0
