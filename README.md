@@ -70,7 +70,7 @@ copy-typo keeps your clipboard history clean:
 | `keep_formatting` | `true` | Fix the HTML copy so emoji, mentions, links and formatting survive (see above) |
 | `show_overlay` | `true` | Show an animated terminal in the bottom-right corner while Claude is working |
 | `restore_delay_ms` | `400` | Time the target app gets to finish reading the clipboard after it starts the paste, before the old clipboard is restored |
-| `log_text` | `false` | Debug: write the text sent to Claude and its raw answer to the log (also a tray toggle) |
+| `log_text` | `false` | Debug: write the text sent to Claude, its raw answer, and the copied and pasted HTML to the log (also a tray toggle) |
 | `system_prompt` | built-in | Add this key to replace the proofreading prompt |
 
 Logs are written to `%APPDATA%\copy-typo\copy-typo.log` (lengths and timings only; your text only when `log_text` is on).

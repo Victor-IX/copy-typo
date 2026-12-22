@@ -25,7 +25,7 @@ def _same(a: str, b: str) -> bool:
     return a.replace("\r\n", "\n") == b.replace("\r\n", "\n")
 
 
-def _rich_document(selected: str) -> rich.Document | None:
+def _rich_document(selected: str, log_text: bool) -> rich.Document | None:
     try:
         data = clipboard.get_html()
     except clipboard.ClipboardError:
@@ -33,6 +33,8 @@ def _rich_document(selected: str) -> rich.Document | None:
         return None
     if not data:
         return None
+    if log_text:
+        log.info(f"debug copied html: {data.decode('utf-8', errors='replace')!r}")
     doc = rich.parse(data)
     if doc is None or not doc.matches(selected):
         log.info("HTML copy unusable, falling back to plain text")
@@ -77,7 +79,7 @@ def fix_selection(cfg: Config, notify: Notify, working: Working = nullcontext) -
             notify("No text selected.")
             return
 
-        doc = _rich_document(selected) if cfg.keep_formatting else None
+        doc = _rich_document(selected, cfg.log_text) if cfg.keep_formatting else None
         text = doc.text if doc else selected
 
         # Keep the selection's surrounding whitespace exactly; the model only sees the core.
@@ -96,6 +98,8 @@ def fix_selection(cfg: Config, notify: Notify, working: Working = nullcontext) -
             if patch.dropped:
                 log.info(f"skipped {patch.dropped} edits touching protected markup")
             fixed, html = patch.text, patch.html
+            if cfg.log_text:
+                log.info(f"debug pasted html: {html.decode('utf-8', errors='replace')!r}")
 
         if _same(fixed, text):
             if cfg.notify_when_unchanged or cfg.notify_on_done:
