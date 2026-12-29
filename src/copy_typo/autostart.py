@@ -17,14 +17,24 @@ def command() -> str:
     return f'"{scripts / "pythonw.exe"}" -m copy_typo'
 
 
-def is_enabled() -> bool:
-    """Return whether the Run entry points at this install (a stale entry counts as off)."""
+def _entry() -> str | None:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
             value, _ = winreg.QueryValueEx(key, _VALUE)
     except OSError:
-        return False
-    return value == command()
+        return None
+    return value
+
+
+def is_enabled() -> bool:
+    """Return whether the Run entry points at this install (a stale entry counts as off)."""
+    return _entry() == command()
+
+
+def repair() -> None:
+    """Point an existing Run entry at this install, in case the app was moved."""
+    if _entry() not in (None, command()):
+        set_enabled(True)
 
 
 def set_enabled(enabled: bool) -> None:

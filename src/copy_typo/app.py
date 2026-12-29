@@ -4,15 +4,17 @@ import argparse
 import ctypes
 import logging
 import os
+import sys
 import threading
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from ctypes import wintypes
+from pathlib import Path
 
 import pystray
 from PIL import Image, ImageDraw, ImageFont
 
-from . import autostart, config, fixer, keys, llm, overlay, win32
+from . import autostart, config, fixer, keys, llm, overlay, start_menu, win32
 
 log = logging.getLogger("copy_typo")
 
@@ -181,6 +183,15 @@ def _single_instance() -> bool:
     return ctypes.get_last_error() != win32.ERROR_ALREADY_EXISTS
 
 
+def _register_install() -> None:
+    # On every start, so the paths follow the folder when the user moves it.
+    try:
+        start_menu.add_shortcut(Path(sys.executable).with_name("copy-typo-gui.exe"))
+        autostart.repair()
+    except OSError:
+        log.exception("could not register the app with Windows")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="copy-typo", description=__doc__)
     parser.add_argument("--fix", metavar="TEXT", help="print the corrected TEXT and exit (no tray, no hotkey)")
@@ -201,4 +212,7 @@ def main() -> None:
     if not _single_instance():
         log.info("already running, exiting")
         return
+    # Only the released exe is an install; a source checkout leaves Windows alone.
+    if getattr(sys, "frozen", False):
+        _register_install()
     App(cfg).run()

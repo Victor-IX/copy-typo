@@ -14,6 +14,12 @@ Built for fast, low-friction proofreading while writing messages: no copy, switc
 
 Download `copy-typo-windows-x64.zip` from the [latest release](https://github.com/Victor-IX/copy-typo/releases/latest), extract it where you want to keep it, and run `copy-typo-gui.exe`. The exe is not signed, so Windows SmartScreen may warn on the first start: choose **More info**, then **Run anyway**.
 
+The first start adds copy-typo to the Start menu, so you can find it in Windows search. To start it with Windows, tick **Start with Windows** in the tray menu.
+
+The app runs from the folder you extracted it to. You can move that folder: quit the app, move it, then run `copy-typo-gui.exe` once from the new place. That start updates the Start menu shortcut and, if it is on, **Start with Windows**. The same goes for a new version extracted to another folder.
+
+To uninstall, untick **Start with Windows**, quit the app, then delete its folder, `%APPDATA%\Microsoft\Windows\Start Menu\Programs\copy-typo.lnk` and `%APPDATA%\copy-typo` (config and log).
+
 ## Run from source
 
 ```powershell
@@ -21,7 +27,7 @@ uv sync
 uv run copy-typo-gui          # tray app, no console window
 ```
 
-Or launch `.venv\Scripts\copy-typo-gui.exe` directly. To start it with Windows, tick **Start with Windows** in the tray menu (it adds a `copy-typo` entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, pointing at that exe; untick to remove it). If you move the project folder, the entry shows as off until you tick it again.
+Or launch `.venv\Scripts\copy-typo-gui.exe` directly. To start it with Windows, tick **Start with Windows** in the tray menu (it adds a `copy-typo` entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, pointing at that exe; untick to remove it). When running from source, no Start menu shortcut is added, and if you move the project folder the entry shows as off until you tick it again.
 
 Try the prompt without the tray app:
 

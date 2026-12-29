@@ -1,6 +1,7 @@
 """Thin ctypes bindings for the Win32 calls copy-typo needs."""
 
 import ctypes
+import uuid
 from ctypes import wintypes
 from typing import Any
 
@@ -8,6 +9,7 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 shcore = ctypes.WinDLL("shcore", use_last_error=True)
+ole32 = ctypes.WinDLL("ole32")
 
 ULONG_PTR = ctypes.c_size_t
 HWND_MESSAGE = wintypes.HWND(-3)
@@ -28,6 +30,11 @@ def _fn(dll: ctypes.WinDLL, name: str, restype: Any, *argtypes: Any) -> Any:
     func.restype = restype
     func.argtypes = argtypes
     return func
+
+
+def _com_method(index: int, name: str, *argtypes: Any) -> Any:
+    # A COM method by its vtable slot; the interface pointer goes first in the call.
+    return ctypes.WINFUNCTYPE(ctypes.HRESULT, *argtypes)(index, name)
 
 
 # Clipboard
@@ -164,6 +171,24 @@ DeleteObject = _fn(gdi32, "DeleteObject", wintypes.BOOL, wintypes.HGDIOBJ)
 
 # Process
 CreateMutexW = _fn(kernel32, "CreateMutexW", wintypes.HANDLE, wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+
+# Shell links (COM); GUIDs are passed as a pointer to their 16 bytes
+CLSID_ShellLink = uuid.UUID("00021401-0000-0000-c000-000000000046").bytes_le
+IID_IShellLinkW = uuid.UUID("000214f9-0000-0000-c000-000000000046").bytes_le
+IID_IPersistFile = uuid.UUID("0000010b-0000-0000-c000-000000000046").bytes_le
+CLSCTX_INPROC_SERVER = 1
+
+CoInitialize = _fn(ole32, "CoInitialize", ctypes.HRESULT, wintypes.LPVOID)
+CoUninitialize = _fn(ole32, "CoUninitialize", None)
+CoCreateInstance = _fn(
+    ole32, "CoCreateInstance", ctypes.HRESULT,
+    ctypes.c_char_p, wintypes.LPVOID, wintypes.DWORD, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p),
+)
+IUnknown_QueryInterface = _com_method(0, "QueryInterface", ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p))
+IUnknown_Release = ctypes.WINFUNCTYPE(wintypes.ULONG)(2, "Release")
+IShellLinkW_SetDescription = _com_method(7, "SetDescription", wintypes.LPCWSTR)
+IShellLinkW_SetPath = _com_method(20, "SetPath", wintypes.LPCWSTR)
+IPersistFile_Save = _com_method(6, "Save", wintypes.LPCWSTR, wintypes.BOOL)
 
 
 # Keyboard input

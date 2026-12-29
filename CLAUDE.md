@@ -34,6 +34,7 @@ Module roles worth knowing before editing:
 - `history.py` — WinRT clipboard history API; deletes the one entry the target app's Ctrl+C creates (which can't be prevented up front).
 - `rich.py` — HTML route. Tokenizes the CF_HTML fragment, builds the reader-visible text with every character mapped to the source markup it came from (`_Unit`), diffs the model output against it with `difflib`, and splices edits into the original text nodes. Characters with no owner (block separators, emoji, mentions, code: see `_protection`) are never edited; diff ops touching them are dropped and counted in `Patch.dropped`.
 - `llm.py` — builds the `claude -p` command (`--safe-mode`, `--tools ""`, `--no-session-persistence`, `--system-prompt`), wraps input in `<draft>` tags and strips them if echoed back. Runs from the temp dir with `CREATE_NO_WINDOW`.
+- `start_menu.py` / `autostart.py` — Start menu shortcut and `Run` entry. The released exe (`sys.frozen`) rewrites the shortcut and repairs an existing `Run` entry on every start, so running a local `dist` build points both at `dist`.
 - `config.py` — `Config` dataclass is the single source of defaults and holds `DEFAULT_SYSTEM_PROMPT`. Unknown keys in the file are ignored with a warning. `set_option` is used by tray toggles to persist a single key.
 
 ## Conventions and gotchas
