@@ -7,10 +7,14 @@ Built for fast, low-friction proofreading while writing messages: no copy, switc
 ## Requirements
 
 - Windows 10/11
-- [uv](https://docs.astral.sh/uv/)
 - [Claude Code](https://claude.com/claude-code) installed and logged in (`claude` on `PATH`)
+- [uv](https://docs.astral.sh/uv/), only to run from source
 
-## Run
+## Install
+
+Download `copy-typo-windows-x64.zip` from the [latest release](https://github.com/Victor-IX/copy-typo/releases/latest), extract it where you want to keep it, and run `copy-typo-gui.exe`. The exe is not signed, so Windows SmartScreen may warn on the first start: choose **More info**, then **Run anyway**.
+
+## Run from source
 
 ```powershell
 uv sync
@@ -96,6 +100,23 @@ Results that shaped the defaults (43 cases incl. grammar slips, 3 runs each, cur
 Costs are the API list prices the CLI reports. The system prompt is cached for an hour, so only the first fix after a pause pays the "cold" price. On a Claude subscription nothing is billed per call; it counts toward your usage limits instead.
 
 Haiku keeps leaving heavily scrambled words that look almost real (`tesxty` -> `texty`, `tthest`), skips grammar fixes (`typo` -> `typos`), confuses `its`/`it's` and `their`/`they're`, and once translated `bild` as German. `--effort low`/`high` didn't change its speed or results noticeably. Sonnet fixed every case.
+
+## Release
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds the exes with PyInstaller and publishes the zip as a GitHub release. The tag must match the version in `pyproject.toml`:
+
+```powershell
+uv version --bump patch --no-sync  # or minor, major
+git commit -am "Release v0.1.1"
+git tag v0.1.1
+git push origin master v0.1.1
+```
+
+To test the build without releasing, start the workflow by hand from the Actions tab: the zip is attached to the run. To build locally, quit the tray app first if it runs from `.venv`, then:
+
+```powershell
+uv run --group build pyinstaller --noconfirm copy-typo.spec
+```
 
 ## Limitations
 

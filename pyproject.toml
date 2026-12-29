@@ -26,3 +26,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/copy_typo"]
+
+[dependency-groups]
+build = [
+    "pyinstaller>=6.22.3",
+]

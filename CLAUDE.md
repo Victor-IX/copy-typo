@@ -20,6 +20,8 @@ There is no test suite, linter or formatter configured. `bench/bench.py` is the 
 
 Only one tray instance can run (named mutex `Local\copy-typo`); a second launch exits silently, so quit the running one before testing changes. Runtime config is `%APPDATA%\copy-typo\config.json` and the log is `%APPDATA%\copy-typo\copy-typo.log`.
 
+Releases: pushing a `v*` tag matching the `pyproject.toml` version runs `.github/workflows/release.yml` (PyInstaller, `copy-typo.spec`). `uv sync` and `uv run` cannot replace the launchers in `.venv` while the tray app runs from there; set `UV_PROJECT_ENVIRONMENT` to another folder to build meanwhile.
+
 ## Architecture
 
 Flow on hotkey (`app.py` -> `fixer.fix_selection`): wait for modifiers to be released -> snapshot every clipboard format -> send Ctrl+C and wait for the clipboard sequence number to change -> if `keep_formatting` and the copy has CF_HTML matching the text, parse it with `rich.Document` and use its visible text -> strip edge whitespace, send the core to `llm.fix_text` -> (HTML route) `Document.apply` patches the result back into the original HTML -> put text (+ HTML) on the clipboard -> (HTML route) Delete, so Teams does not link the selection the paste replaces -> Ctrl+V only if the foreground window is still the original one -> sleep `restore_delay_ms` -> restore the snapshot.
